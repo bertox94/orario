@@ -91,7 +91,7 @@ def risolvi(scuola, tempo=300, a_ogni_passo=None):
             # un processo morto senza rispondere (ucciso dal sistema, per esempio): non lo si aspetta piu'
             for morto in [n for n in attesi if not processi[n].is_alive()]:
                 attesi.discard(morto)
-                stato['metodi'][morto] = {'esito': 'errore: il processo si e\' chiuso',
+                stato['metodi'][morto] = {'esito': 'errore: il processo si è chiuso',
                                           'secondi': round(time.time() - partenza, 2)}
             continue
         adesso = round(time.time() - partenza, 2)

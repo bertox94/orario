@@ -93,7 +93,7 @@ def riepilogo(righe):
     if con_costo:
         zero = sum(1 for r in con_costo if r['costo'] == 0)
         t += ['', '**Le ore buche dei docenti (preferenza).** %d orari: %d senza nessuna giornata fuori regola; negli altri %d '
-              'in media %.1f giornate fuori regola su %.0f; il minimo e\' dimostrato in %d.' % (
+              'in media %.1f giornate fuori regola su %.0f; il minimo è dimostrato in %d.' % (
                   len(con_costo), zero, len(con_costo) - zero,
                   sum(r['costo'] for r in con_costo if r['costo']) / max(1, len(con_costo) - zero),
                   sum(r['giornate'] for r in con_costo if r['costo']) / max(1, len(con_costo) - zero),
@@ -109,8 +109,8 @@ def riepilogo(righe):
         passati = [r for r in con_costo if len(r['metodi'].get('cpsat', [])) > 5 and r['metodi']['cpsat'][5]]
         if passati:
             suo = lambda r, n: r['metodi'][n][3] if r['metodi'][n][3] is not None else 10 ** 9
-            t += ['', '**La staffetta.** In %d casi CP-SAT, che non aveva ancora un orario, e\' ripartito dal primo di '
-                  'HiGHS: in %d e\' arrivato a zero giornate fuori regola, in %d ha finito con un orario migliore di '
+            t += ['', '**La staffetta.** In %d casi CP-SAT, che non aveva ancora un orario, è ripartito dal primo di '
+                  'HiGHS: in %d è arrivato a zero giornate fuori regola, in %d ha finito con un orario migliore di '
                   'quello di HiGHS, in %d peggiore.' % (
                       len(passati), sum(1 for r in passati if r['metodi']['cpsat'][3] == 0),
                       sum(1 for r in passati if suo(r, 'cpsat') < suo(r, 'highs')),

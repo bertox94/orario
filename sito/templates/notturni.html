@@ -4,8 +4,11 @@
 <h1>Test notturni</h1>
 <p class="nota">Un elenco di casi che si rifanno tutti insieme, in un giro, per vedere se i risultati cambiano quando
   cambia il programma. Di ogni caso si tengono l'esito, il tempo, se l'orario passa la verifica, e come sono
-  andati i due metodi che lo cercano insieme (HiGHS e CP-SAT). Il numero accanto a «trovato» sono le giornate di
-  docente con ore buche fuori regola (★: è dimostrato che meno non si può).</p>
+  andati i due metodi che lo cercano insieme (HiGHS e CP-SAT).</p>
+<p class="nota">Le regole: nei casi casuali valgono tutte le regole fisse, e la regola sulle ore buche dei docenti è una
+  preferenza. Il numero accanto a «trovato» dice in quante giornate di docente quella preferenza non è rispettata
+  (★: è dimostrato che meno non si può). «da HiGHS»: CP-SAT non aveva ancora un orario suo, ed è ripartito dal primo
+  di HiGHS per migliorarlo.</p>
 
 <h2>Il giro</h2>
 <div class="riquadro">
@@ -90,7 +93,7 @@ function metodo(r, nome) {
   const m = r.metodi && r.metodi[nome];
   if (!m) return '<td></td>';
   const certo = ['trovato', 'impossibile'].includes(m[0]);
-  return `<td class="${certo ? '' : 'nota'}">${esc(m[0])}${certo ? ' ' + m[1].toFixed(1).replace('.', ',') + ' s' : ''}${costo(m[2], m[3])}</td>`;
+  return `<td class="${certo ? '' : 'nota'}">${esc(m[0])}${certo ? ' ' + m[1].toFixed(1).replace('.', ',') + ' s' : ''}${costo(m[2], m[3])}${m[4] ? ' <span class="nota" title="Non aveva ancora un orario suo: è ripartito dal primo di HiGHS e lo ha migliorato">da HiGHS</span>' : ''}</td>`;
 }
 
 // quanti casi ha deciso ogni metodo (trovato o impossibile), e in quanti e' stato l'unico: il confronto tra i due
@@ -104,7 +107,9 @@ function contoMetodi(n) {
   const due = con.filter(c => (c.ultimo.metodi.highs || [])[2] != null && (c.ultimo.metodi.cpsat || [])[2] != null);
   const meglioH = due.filter(c => c.ultimo.metodi.highs[2] < c.ultimo.metodi.cpsat[2]).length, meglioP = due.filter(c => c.ultimo.metodi.cpsat[2] < c.ultimo.metodi.highs[2]).length;
   return ` Con una risposta certa: HiGHS ${numero(h)} (${numero(soloH)} solo lui), CP-SAT ${numero(p)} (${numero(soloP)} solo lui).` +
-    (due.length ? ` Orario migliore: HiGHS in ${numero(meglioH)} casi, CP-SAT in ${numero(meglioP)}, pari in ${numero(due.length - meglioH - meglioP)}.` : '');
+    (due.length ? ` Orario migliore: HiGHS in ${numero(meglioH)} casi, CP-SAT in ${numero(meglioP)}, pari in ${numero(due.length - meglioH - meglioP)}.` : '') +
+    // la staffetta: in quanti casi CP-SAT e' ripartito dal primo orario di HiGHS
+    (con.some(c => (c.ultimo.metodi.cpsat || [])[4]) ? ` CP-SAT è ripartito dall'orario di HiGHS in ${numero(con.filter(c => (c.ultimo.metodi.cpsat || [])[4]).length)}.` : '');
 }
 
 function mostra(n) {

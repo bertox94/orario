@@ -210,7 +210,7 @@ def leggi_testo(testo, nome='il caso'):
         raise ValueError('%s: mancano giorni, ore o lezioni' % nome)
     for t, docente in enumerate(docenti):
         if not 0 <= ingresso[t] < len(ore):
-            raise ValueError('%s: l\'ingresso di %s non e\' un\'ora della giornata' % (nome, docente))
+            raise ValueError('%s: l\'ingresso di %s non è un\'ora della giornata' % (nome, docente))
         # l'uscita: dopo l'ingresso, e al piu' la fine della giornata
         if uscita[t] is None:
             uscita[t] = len(ore)
@@ -218,12 +218,12 @@ def leggi_testo(testo, nome='il caso'):
             raise ValueError('%s: l\'uscita di %s deve venire dopo il suo ingresso' % (nome, docente))
         # il giorno libero: dal nome al numero
         if libero[t] not in giorni and libero[t] != 'qualunque':
-            raise ValueError('%s: il giorno libero di %s («%s») non e\' un giorno' % (nome, docente, libero[t]))
+            raise ValueError('%s: il giorno libero di %s («%s») non è un giorno' % (nome, docente, libero[t]))
         libero[t] = QUALUNQUE if libero[t] == 'qualunque' else giorni.index(libero[t])
 
     for m in sorted({m for (_, _, _, m) in voci}):
         if tipo_materia[m] not in tipo_aula:
-            raise ValueError('%s: per %s serve un\'aula di tipo «%s», e non ce n\'e\' nessuna'
+            raise ValueError('%s: per %s serve un\'aula di tipo «%s», e non ce n\'è nessuna'
                              % (nome, materie[m], tipo_materia[m]))
 
     # PASSO 3: la scuola, con le voci in ordine di classe, docente, codocente, materia

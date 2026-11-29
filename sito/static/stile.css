@@ -93,6 +93,8 @@ table.dati thead th { font-size: 13px; color: var(--tenue); font-weight: 600; wh
 table.dati .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 table.dati td.si { color: var(--ok); font-weight: 600; }
 table.dati td.no { color: var(--male); font-weight: 600; }
+table.dati td.forse { color: var(--avviso); font-weight: 600; }   /* una preferenza non rispettata: quante volte */
+#verifica h3 { font-size: 15px; margin: 16px 0 2px; }
 table.dati form { margin: 0; }
 .voce { display: inline-block; padding: 1px 9px; margin: 2px 4px 2px 0; border-radius: var(--pillola); background: var(--riga); white-space: nowrap; }
 

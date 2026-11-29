@@ -803,6 +803,13 @@ finiti. HiGHS intanto continua per conto suo, come prima.
   primo che arriva e si ridisegna quando ne arriva uno migliore. **«Ferma» tiene l'orario che c'è**: la prova resta
   «trovato», e si dice che la ricerca è stata fermata. Finché una prova sta migliorando, non se ne può avviare
   un'altra.
+- *Regole fisse e preferenze, ben distinte* (29 novembre 2026, richiesta di Alb). Nel riquadro della verifica due
+  gruppi: «Regole fisse» (✓ o ✗ per ognuna, scritte con i numeri della scuola: «al massimo 3 ore, di seguito») e
+  «Preferenze» (la regola sulle ore buche in parole, e in quante giornate non è rispettata; sotto, quali). I nomi
+  delle regole li scrive `verifica.regole(scuola)`. Sotto l'esito il tempo dice che cosa misura («primo orario dopo
+  1,4 s»), e la frase del costo comincia da «Rispettate tutte le regole fisse». Nella pagina dei test notturni un
+  paragrafo dice con quali regole girano i casi; accanto a CP-SAT «da HiGHS» segna i casi della staffetta, contati
+  anche in alto. I messaggi che si leggono (verifica, errori dei dati) sono scritti con gli accenti.
 - *Elenco delle prove*: accanto a «trovato», le giornate fuori regola.
 - *Test notturni*: accanto a «trovato» e a ogni metodo il costo, con ★ se è il minimo; in alto, in quanti casi ha
   l'orario migliore l'uno, l'altro, o sono pari. Il costo non entra nei cambiamenti: cambia da una volta all'altra.

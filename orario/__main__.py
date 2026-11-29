@@ -64,7 +64,7 @@ def _verifica(caso):
     numeri, n = [int(x) for x in sys.stdin.read().split()], scuola.celle(s)
     orario, aule = numeri[:n], numeri[n:]
     if len(numeri) != 2 * n or max(orario) >= len(s['voci']):
-        raise ValueError('quello che arriva non e\' un orario di questo caso, con le sue aule')
+        raise ValueError('quello che arriva non è un orario di questo caso, con le sue aule')
     _scrivi({'orario': orario, 'aule': aule, 'verifica': verifica.verifica(s, orario, aule)})
 
 

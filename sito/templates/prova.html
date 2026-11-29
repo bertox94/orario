@@ -65,7 +65,9 @@ function mostraStato(s) {
   const esito = s.esito || 'in corso', e = document.getElementById('esito');
   e.textContent = esito;
   e.className = 'esito esito-' + esito.replace(/ /g, '-');
-  document.getElementById('tempo').textContent = `${(s.secondi || 0).toFixed(1).replace('.', ',')} s`;
+  // (il tempo e' quello della prima risposta: il primo orario, o la dimostrazione che non esiste)
+  const secondi = `${(s.secondi || 0).toFixed(1).replace('.', ',')} s`;
+  document.getElementById('tempo').textContent = esito === 'trovato' && s.costo !== undefined ? `primo orario dopo ${secondi}` : esito === 'in corso' ? secondi : `dopo ${secondi}`;
   document.getElementById('ferma').hidden = !s.gira;
   document.getElementById('rifai').disabled = !!s.gira;
   mostraMetodi(s);
@@ -98,8 +100,8 @@ function mostraCosto(s) {
   const p = document.getElementById('costo');
   p.hidden = s.costo === undefined;
   if (s.costo === undefined) return;
-  const quanto = s.costo === 0 ? 'Tutte le giornate dei docenti rispettano la regola sulle ore buche.'
-    : `${numero(s.costo)} giornate di docente su ${numero(s.giornate)} non rispettano la regola sulle ore buche.`;
+  const quanto = s.costo === 0 ? 'Rispettate tutte le regole fisse e anche la preferenza sulle ore buche dei docenti: meglio di così non si può.'
+    : `Rispettate tutte le regole fisse. La preferenza sulle ore buche dei docenti non è rispettata in ${numero(s.costo)} giornate di docente su ${numero(s.giornate)}.`;
   const dopo = s.costo === 0 ? '' : s.ottimo ? ' È dimostrato che meno di così non si può.'
     : s.gira ? ' I due metodi stanno ancora cercando un orario migliore: con «Ferma» si tiene questo.'
     : s.finita ? ` La ricerca è stata ${s.finita}: forse si può fare meglio.` : ' Il tempo è finito: forse si può fare meglio.';
@@ -121,18 +123,23 @@ function mostraMetodi(s) {
     `<td class="nota">${[s.risolto_da === nome ? 'ha risposto per primo' : '', m.partito_da ? 'ripartito dall\'orario di ' + (NOMI_METODI[m.partito_da] || m.partito_da) : ''].filter(Boolean).join('; ')}</td></tr>`).join('') + '</tbody>';
 }
 
-// l'orario trovato, ricontrollato regola per regola (orario/verifica.py)
+// l'orario trovato, ricontrollato regola per regola (orario/verifica.py). Due gruppi: le regole fisse (rispettata o
+// no, e dove non lo e') e, quando ci sono, le preferenze (quante volte non sono rispettate: l'orario resta valido).
 function mostraVerifica(v) {
-  const box = document.getElementById('verifica');
+  const box = document.getElementById('verifica'), pr = v.preferenze;
   box.hidden = false;
   box.innerHTML = `<p>${etichetta(v.ok ? 'verificato' : 'non valido')} L'orario trovato, ricontrollato da capo senza usare niente del metodo che lo ha fatto, ` +
-    `${v.ok ? 'rispetta' : 'non rispetta'} tutte le regole${v.preferenze ? ' tassative' : ''}.</p><table class="dati"><tbody>` +
+    `${v.ok ? 'rispetta' : 'non rispetta'} tutte le regole${pr ? ' fisse' : ''}.</p>` +
+    `<h3>Regole fisse</h3><table class="dati"><tbody>` +
     v.controlli.map(([regola, ok, dove]) => `<tr><td class="${ok ? 'si' : 'no'}">${ok ? '✓' : '✗'}</td><td>${esc(regola)}</td>` +
       `<td class="nota">${esc(dove)}</td></tr>`).join('') + '</tbody></table>' +
     // le preferenze: le giornate che non rispettano la regola sulle ore buche (non rendono l'orario non valido)
-    (v.preferenze && v.preferenze.fuori ? `<details><summary>Le ${numero(v.preferenze.fuori)} giornate con ore buche fuori regola` +
-      `${v.preferenze.fuori > v.preferenze.dove.length ? ' (le prime ' + v.preferenze.dove.length + ')' : ''}</summary><p class="nota">` +
-      v.preferenze.dove.map(esc).join('<br>') + '</p></details>' : '');
+    (pr ? '<h3>Preferenze</h3><table class="dati"><tbody><tr>' +
+      `<td class="${pr.fuori ? 'forse' : 'si'}">${pr.fuori ? numero(pr.fuori) : '✓'}</td><td>${esc(pr.regola || 'le ore buche dei docenti')}</td>` +
+      `<td class="nota">${pr.fuori ? `${numero(pr.fuori)} giornate di docente su ${numero(pr.giornate)} non la rispettano` : 'rispettata in tutte le giornate'}</td></tr></tbody></table>` +
+      (pr.fuori ? `<details><summary>Le giornate che non la rispettano` +
+        `${pr.fuori > pr.dove.length ? ' (le prime ' + pr.dove.length + ')' : ''}</summary><p class="nota">` +
+        pr.dove.map(esc).join('<br>') + '</p></details>' : '') : '');
 }
 
 // ---- l'orario ----
