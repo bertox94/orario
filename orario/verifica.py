@@ -6,7 +6,7 @@ una cella (prime ore, ora buca, ingresso e uscita, giorno libero preciso, una cl
 li'; quello che riguarda la giornata di un docente (le ore in una classe e se sono di seguito, le classi, le ore di
 lezione, le ore buche) alla fine di ogni giorno; il giorno libero qualunque e le ore di ogni voce alla fine.
 """
-from .scuola import QUALUNQUE, buche_consentite, docenti_della_voce
+from .scuola import PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce, giornate_fuori_regola
 
 # le otto regole (scuola.py), nell'ordine in cui compaiono nel risultato
 ORE, UNA_CLASSE_PER_VOLTA, A_SCUOLA, IN_UNA_CLASSE, CLASSI, GIORNATA_DEL_DOCENTE, GIORNATA_DELLA_CLASSE, AULE = range(8)
@@ -24,7 +24,11 @@ def verifica(scuola, orario, aule):
     """Ricontrolla l'orario (una voce per cella; un numero negativo e' l'ora buca) e le sue aule (l'aula di ogni
     cella). Ritorna
     {"ok": 0 | 1, "controlli": [[regola, 0 | 1, dove], ...]}: per ogni regola se e' rispettata e, se non lo e', il
-    primo punto in cui non lo e'."""
+    primo punto in cui non lo e'.
+    Quando le ore buche dei docenti sono una preferenza (scuola.py), la regola 6 controlla solo quello che resta
+    tassativo (le ore di lezione e il tetto delle ore buche), e nel risultato c'e' anche
+    "preferenze": {"fuori": quante giornate di docente non rispettano la regola sulle ore buche, "giornate": su
+    quante, "dove": le prime, in parole}: non rendono l'orario non valido, sono quello che «costa»."""
     giorni, ore, classi, docenti, voci = (scuola[x] for x in ('giorni', 'ore', 'classi', 'docenti', 'voci'))
     G, O, C, T = len(giorni), len(ore), len(classi), len(docenti)
     controlli = [[regola, 1, ''] for regola in REGOLE]
@@ -118,6 +122,8 @@ def verifica(scuola, orario, aule):
             # avere dipende dalle ore che insegna quel giorno; chi fa il massimo delle ore deve avere la pausa
             buche = max(sue_ore) - min(sue_ore) + 1 - len(sue_ore) if sue_ore else 0
             poche, tante = buche_consentite(scuola, len(sue_ore))
+            if scuola['ore_buche'] == PREFERENZA:   # come preferenza resta tassativo solo il tetto
+                poche, tante = 0, scuola['tetto_buche']
             if sue_ore and buche > tante:
                 non_rispettata(GIORNATA_DEL_DOCENTE, '%s, %s: %d ore buche con %d ore di lezione, il massimo e\' %d' % (
                     docenti[t][0], giorni[g], buche, len(sue_ore), tante))
@@ -134,4 +140,12 @@ def verifica(scuola, orario, aule):
             chi = docenti[a][0] + (' con ' + docenti[b][0] if b >= 0 else '')
             non_rispettata(ORE, '%s in %s: %d ore nell\'orario, devono essere %d' % (
                 chi, classi[k], fatte[v], quante))
-    return {'ok': int(all(c[1] for c in controlli)), 'controlli': controlli}
+    risultato = {'ok': int(all(c[1] for c in controlli)), 'controlli': controlli}
+    # le preferenze: le giornate che non rispettano la regola sulle ore buche (non tolgono la validita')
+    if scuola['ore_buche'] == PREFERENZA:
+        fuori, giornate_in_tutto = giornate_fuori_regola(scuola, orario)
+        risultato['preferenze'] = {
+            'fuori': len(fuori), 'giornate': giornate_in_tutto,
+            'dove': ['%s, %s: %d ore di lezione, %d ore buche' % (docenti[t][0], giorni[g], quante, buche)
+                     for t, g, quante, buche in fuori[:30]]}
+    return risultato

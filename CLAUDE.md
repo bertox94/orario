@@ -53,6 +53,10 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
   notturni su GitHub); senza l'obbligo erano 16, con «al massimo 2» erano 4
   (`prove/prova.py` quelli al limite non li confronta). Una versione più stretta (nessuna con 1–3 ore di lezione, al massimo 1 con 4–5), provata il 27
   novembre 2026, ne lasciava 55 su 480, e Alb l'ha tolta. CP-SAT (ramo `prova/cp-sat`) su quei 55 ne risolveva 11.
+- Dal 29 novembre 2026 (richiesta di Alb) le ore buche dei docenti sono, se la scuola non dice altro, una
+  **preferenza**: tassativo solo il tetto di 2 al giorno; ogni giornata fuori regola costa 1 e si cerca l'orario che
+  costa meno (`DESCRIZIONE.md`, capitolo 22). «Trovato» ha un costo e può essere «ottimo» o no; un caso che non
+  arriva a costo zero usa tutto il tempo. HiGHS a migliorare è lento; CP-SAT si misura su GitHub.
 - Materie e aule (26 novembre 2026, richiesta di Alb): ogni lezione ha una materia, un docente può averne più di
   una, e ogni lezione occupa un'aula del tipo della sua materia (tutte le aule sono contate). Uscita e giorno
   libero dei docenti: stessa data. Il generatore li aggiunge con numeri casuali a parte: classi, docenti, lezioni e

@@ -4,6 +4,7 @@ Ogni scuola sta in lavoro/scuole/<numero>.json: {"numero", "nome", "modificata",
 pagina mostra e modifica, con i nomi scritti per esteso (non i numeri che usa il programma):
 
     {"giorni": [nomi], "ore": [nomi], "obbligatorie": N,
+     "ore_buche": "preferenza" | "obbligo"     le ore buche dei docenti (orario/scuola.py, regola 6)
      "materie": [[nome, tipo di aula], ...], "aule": [[nome, tipo], ...],
      "docenti": [[nome, ingresso, uscita, giorno libero], ...]
          ingresso e uscita sono indici di ore (insegna nelle ore da `ingresso` a `uscita - 1`); il giorno libero e' il
@@ -32,7 +33,8 @@ def _file(numero):
 
 def vuota():
     """I dati di una scuola nuova: la settimana di sei giorni di sei ore, e nient'altro."""
-    return {'giorni': list(GIORNI), 'ore': list(ORE), 'obbligatorie': OBBLIGATORIE, 'materie': [], 'aule': [],
+    return {'giorni': list(GIORNI), 'ore': list(ORE), 'obbligatorie': OBBLIGATORIE,
+            'ore_buche': _scuola.PREFERENZA, 'materie': [], 'aule': [],
             'docenti': [], 'lezioni': []}
 
 
@@ -41,7 +43,8 @@ def da_testo(testo):
     s = _scuola.leggi_testo(testo)
     giorno = {_scuola.QUALUNQUE: 'qualunque', **dict(enumerate(s['giorni']))}
     nome = [d[0] for d in s['docenti']]
-    return {'giorni': s['giorni'], 'ore': s['ore'], 'obbligatorie': s['obbligatorie'], 'materie': s['materie'],
+    return {'giorni': s['giorni'], 'ore': s['ore'], 'obbligatorie': s['obbligatorie'],
+            'ore_buche': s['ore_buche'], 'materie': s['materie'],
             'aule': s['aule'], 'docenti': [[d[0], d[1], d[2], giorno[d[3]]] for d in s['docenti']],
             'lezioni': [[s['classi'][k], s['materie'][m][0], nome[a], nome[b] if b >= 0 else '', ore]
                         for k, a, b, ore, m in s['voci']]}
@@ -62,6 +65,7 @@ def _pulisci(dati):
     try:
         return {'giorni': [nome(g) for g in dati['giorni']], 'ore': [nome(o) for o in dati['ore']],
                 'obbligatorie': intero(dati['obbligatorie']),
+                'ore_buche': _scuola.OBBLIGO if dati.get('ore_buche') == _scuola.OBBLIGO else _scuola.PREFERENZA,
                 'materie': [[nome(m), nome(t)] for m, t in dati['materie']],
                 'aule': [[nome(a), nome(t)] for a, t in dati['aule']],
                 'docenti': [[nome(d), intero(entra), intero(esce), nome(libero)]
@@ -126,7 +130,7 @@ def problemi(dati):
 def testo(dati):
     """I dati come file di un caso, nel formato di orario/scuola.py."""
     righe = ['giorni\t' + '\t'.join(dati['giorni']), 'ore\t' + '\t'.join(dati['ore']),
-             'obbligatorie\t%d' % dati['obbligatorie']]
+             'obbligatorie\t%d' % dati['obbligatorie'], 'ore_buche\t%s' % dati.get('ore_buche', _scuola.PREFERENZA)]
     righe += ['materia\t%s\t%s' % tuple(m) for m in dati['materie']]
     righe += ['aula\t%s\t%s' % tuple(a) for a in dati['aule']]
     righe += ['docente\t%s\t%d\t%d\t%s' % tuple(d) for d in dati['docenti']]

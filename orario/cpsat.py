@@ -26,7 +26,7 @@ import time
 
 from ortools.sat.python import cp_model
 
-from .scuola import BUCA, QUALUNQUE, buche_consentite, docenti_della_voce
+from .scuola import BUCA, PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce
 
 TROVATO, IMPOSSIBILE, LIMITE_DI_TEMPO = 'trovato', 'impossibile', 'limite di tempo'
 
@@ -85,14 +85,20 @@ def modello(scuola, cp=cp_model):
         else:
             m.AddBoolOr([])
 
-    # ---- regola 6: le giornate che un docente puo' avere (non troppe ore, e le ore buche che le sue ore di
-    #      lezione consentono: scuola.buche_consentite) ----
+    # ---- regola 6: le giornate che un docente puo' avere. Ogni giornata e' scritta come una riga di 0 e 1, uno per
+    #      ora, con in fondo quanto «costa»: 0 se rispetta la regola sulle ore buche (scuola.buche_consentite), 1 se no.
+    #      Con le ore buche come obbligo si tengono solo quelle che costano 0; come preferenza anche le altre, purche'
+    #      stiano sotto il tetto delle ore buche, e si rende minimo il costo. ----
+    preferenza = scuola['ore_buche'] == PREFERENZA
     giornate = []
     for quante in range(min(O, scuola['lezioni_al_giorno']) + 1):
         for ore in itertools.combinations(range(O), quante):
+            buche = ore[-1] - ore[0] + 1 - quante if ore else 0
             poche, tante = buche_consentite(scuola, quante)
-            if not ore or poche <= ore[-1] - ore[0] + 1 - quante <= tante:
-                giornate.append(tuple(int(h in ore) for h in range(O)))
+            costa = int(bool(ore) and not poche <= buche <= tante)
+            if not costa or (preferenza and buche <= scuola['tetto_buche']):
+                giornate.append(tuple(int(h in ore) for h in range(O)) + (costa,))
+    pagate = []   # con la preferenza: per ogni docente e giorno, l'incognita «questa giornata non rispetta la regola»
 
     for t in range(T):
         classi_sue = sorted({voci[v][0] for v in voci_del_docente[t]})
@@ -107,11 +113,17 @@ def modello(scuola, cp=cp_model):
                 y.append(uguale_alla_somma('y_%d_%d_%d' % (t, g, h), termini))
             if not any(i is not None for i in y):
                 continue   # quel giorno non puo' insegnare
-            # regola 6: la sua giornata e' una di quelle consentite (le ore in cui non puo' insegnare valgono 0)
+            # regola 6: la sua giornata e' una di quelle della tabella (le ore in cui non puo' insegnare valgono 0)
             presenti = [h for h in range(O) if y[h] is not None]
-            m.AddAllowedAssignments([y[h] for h in presenti],
-                                    sorted({tuple(gi[h] for h in presenti) for gi in giornate
-                                            if not any(gi[h] for h in range(O) if h not in presenti)}))
+            possibili = [gi for gi in giornate if not any(gi[h] for h in range(O) if h not in presenti)]
+            if preferenza:
+                paga = m.NewBoolVar('p_%d_%d' % (t, g))
+                pagate.append(paga)
+                m.AddAllowedAssignments([y[h] for h in presenti] + [paga],
+                                        sorted({tuple(gi[h] for h in presenti) + (gi[O],) for gi in possibili}))
+            else:
+                m.AddAllowedAssignments([y[h] for h in presenti],
+                                        sorted({tuple(gi[h] for h in presenti) for gi in possibili}))
             # w: quel giorno insegna (per il giorno libero qualunque)
             w = m.NewBoolVar('w_%d_%d' % (t, g))
             m.AddMaxEquality(w, [y[h] for h in presenti])
@@ -156,31 +168,63 @@ def modello(scuola, cp=cp_model):
                     insieme = [x[v, g, h] for v in sue if (v, g, h) in x]
                     if len(insieme) > quante:
                         m.Add(sum(insieme) <= quante)
+    # con la preferenza: meno giornate pagate possibile
+    if pagate:
+        m.Minimize(sum(pagate))
     return m, x, b
 
 
-def risolvi(scuola, tempo=300, fili=None):
-    """Come esatto.risolvi: ritorna (esito, orario, aule, secondi). `fili`: quanti processori usa (se non e' detto:
-    fino a quattro, lasciandone uno libero per l'altro metodo, che gira insieme a questo)."""
+class _A_ogni_orario(cp_model.CpSolverSolutionCallback):
+    """Quello che CP-SAT chiama ogni volta che trova un orario (con la preferenza: ogni volta che ne trova uno
+    migliore). Lo passa avanti, ma non piu' di una volta ogni due secondi dopo il primo."""
+
+    def __init__(self, passa):
+        cp_model.CpSolverSolutionCallback.__init__(self)
+        self.passa, self.ultima = passa, 0
+
+    def on_solution_callback(self):
+        if time.time() - self.ultima >= 2:
+            self.ultima = time.time()
+            self.passa(self.Value)
+
+
+def risolvi(scuola, tempo=300, intanto=None, fili=None):
+    """Come esatto.risolvi: ritorna (esito, orario, aule, secondi, ottimo), e chiama `intanto(orario, aule)` con gli
+    orari che trova strada facendo, quando le ore buche sono una preferenza. `fili`: quanti processori usa (se non e'
+    detto: fino a quattro, lasciandone uno libero per l'altro metodo, che gira insieme a questo)."""
     from . import esatto   # (solo per dare le aule all'orario trovato: e' lo stesso passaggio)
     G, O, C = len(scuola['giorni']), len(scuola['ore']), len(scuola['classi'])
     partenza = time.time()
     m, x, _ = modello(scuola)
+    voci_della_classe = [[v for v in range(len(scuola['voci'])) if scuola['voci'][v][0] == k] for k in range(C)]
+    conti = esatto._Conti(scuola)
+
+    def orario_da(valore):
+        # dalla risposta all'orario: in ogni cella la voce la cui x vale 1, o l'ora buca
+        orario = []
+        for g in range(G):
+            for h in range(O):
+                for k in range(C):
+                    messa = [v for v in voci_della_classe[k] if (v, g, h) in x and valore(x[v, g, h])]
+                    orario.append(messa[0] if messa else BUCA)
+        return orario
+
+    def passa(valore):
+        orario = orario_da(valore)
+        intanto(orario, conti.aule(orario))
+
     risolutore = cp_model.CpSolver()
     risolutore.parameters.max_time_in_seconds = float(tempo)
     risolutore.parameters.num_search_workers = fili or max(1, min(4, (os.cpu_count() or 2) - 1))
-    stato = risolutore.Solve(m)
+    if intanto and scuola['ore_buche'] == PREFERENZA:
+        stato = risolutore.Solve(m, _A_ogni_orario(passa))
+    else:
+        stato = risolutore.Solve(m)
     secondi = time.time() - partenza
     if stato == cp_model.INFEASIBLE:
-        return IMPOSSIBILE, None, None, secondi
+        return IMPOSSIBILE, None, None, secondi, False
     if stato not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        return LIMITE_DI_TEMPO, None, None, secondi
-    # dalla risposta all'orario: in ogni cella la voce la cui x vale 1, o l'ora buca
-    voci_della_classe = [[v for v in range(len(scuola['voci'])) if scuola['voci'][v][0] == k] for k in range(C)]
-    orario = []
-    for g in range(G):
-        for h in range(O):
-            for k in range(C):
-                messa = [v for v in voci_della_classe[k] if (v, g, h) in x and risolutore.Value(x[v, g, h])]
-                orario.append(messa[0] if messa else BUCA)
-    return TROVATO, orario, esatto._Conti(scuola).aule(orario), secondi
+        return LIMITE_DI_TEMPO, None, None, secondi, False
+    orario = orario_da(risolutore.Value)
+    # «ottimo»: CP-SAT ha finito (con la preferenza: ha dimostrato che meno di cosi' non si paga)
+    return TROVATO, orario, conti.aule(orario), secondi, stato == cp_model.OPTIMAL

@@ -6,6 +6,7 @@
 {% if i.scuola is defined %}<h1>Prova {{ i.numero }}: {{ i.nome }}</h1>
 {% else %}<h1>Prova {{ i.numero }}: seme {{ i.seme }}, {{ i.classi }} classi, {{ 'con' if i.ritardi else 'senza' }} ritardi</h1>{% endif %}
 <p><span id="esito" class="esito"></span> <span id="tempo"></span></p>
+<p id="costo" hidden></p>
 <table class="dati" id="metodi" hidden></table>
 <div class="rigo">
   <form method="post" action="{{ url_for('ferma') }}" id="ferma" hidden>
@@ -68,14 +69,17 @@ function mostraStato(s) {
   document.getElementById('ferma').hidden = !s.gira;
   document.getElementById('rifai').disabled = !!s.gira;
   mostraMetodi(s);
+  mostraCosto(s);
   // la prima volta che arriva la scuola: si disegnano la griglia vuota e le tabelle del caso
   if (s.scuola && !scuola) {
     scuola = s.scuola;
     disegnaOrario();   // (la griglia; vuota finche' l'orario non c'e')
     disegnaCaso();
   }
-  if (s.orario && scuola && !orario) { orario = s.orario; aule = s.aule || null; disegnaOrario(); }
-  if (s.verifica && document.getElementById('verifica').hidden) mostraVerifica(s.verifica);
+  // l'orario si ridisegna ogni volta che ne arriva uno diverso (i metodi lo migliorano strada facendo)
+  if (s.orario && scuola && JSON.stringify(s.orario) !== JSON.stringify(orario)) {
+    orario = s.orario; aule = s.aule || null; disegnaOrario(); mostraVerifica(s.verifica);
+  }
   // quando un orario non c'e': perche'
   const perche = {
     impossibile: 'Un orario non esiste: uno dei due metodi lo ha dimostrato.',
@@ -89,6 +93,19 @@ function mostraStato(s) {
   if (perche) box.textContent = perche;
 }
 
+// le ore buche come preferenza: quante giornate di docente non rispettano la regola, e se si puo' fare meglio
+function mostraCosto(s) {
+  const p = document.getElementById('costo');
+  p.hidden = s.costo === undefined;
+  if (s.costo === undefined) return;
+  const quanto = s.costo === 0 ? 'Tutte le giornate dei docenti rispettano la regola sulle ore buche.'
+    : `${numero(s.costo)} giornate di docente su ${numero(s.giornate)} non rispettano la regola sulle ore buche.`;
+  const dopo = s.costo === 0 ? '' : s.ottimo ? ' È dimostrato che meno di così non si può.'
+    : s.gira ? ' I due metodi stanno ancora cercando un orario migliore: con «Ferma» si tiene questo.'
+    : s.finita ? ` La ricerca è stata ${s.finita}: forse si può fare meglio.` : ' Il tempo è finito: forse si può fare meglio.';
+  p.textContent = quanto + dopo;
+}
+
 // i due metodi che cercano l'orario insieme (orario/insieme.py): di ognuno l'esito e il tempo, e chi ha risposto per
 // primo. Nelle prove fatte quando il metodo era uno solo la tabella non c'e'.
 const NOMI_METODI = {highs: 'HiGHS', cpsat: 'CP-SAT'};
@@ -99,6 +116,7 @@ function mostraMetodi(s) {
   // (sempre nello stesso ordine: prima HiGHS, poi CP-SAT)
   t.innerHTML = '<tbody>' + Object.keys(NOMI_METODI).filter(nome => s.metodi[nome]).map(nome => [nome, s.metodi[nome]]).map(([nome, m]) =>
     `<tr><th>${esc(NOMI_METODI[nome] || nome)}</th><td>${etichetta(m.esito)}${m.verificato === false ? '<span class="male">non valido</span>' : ''}</td>` +
+    `<td class="nota">${m.costo === undefined ? '' : m.costo === 0 ? 'nessuna giornata fuori regola' : numero(m.costo) + ' giornate fuori regola' + (m.ottimo ? ' (il minimo)' : '')}</td>` +
     `<td class="num">${['in corso', 'non installato'].includes(m.esito) ? '' : m.secondi.toFixed(1).replace('.', ',') + ' s'}</td>` +
     `<td class="nota">${s.risolto_da === nome ? 'ha risposto per primo' : ''}</td></tr>`).join('') + '</tbody>';
 }
@@ -108,9 +126,13 @@ function mostraVerifica(v) {
   const box = document.getElementById('verifica');
   box.hidden = false;
   box.innerHTML = `<p>${etichetta(v.ok ? 'verificato' : 'non valido')} L'orario trovato, ricontrollato da capo senza usare niente del metodo che lo ha fatto, ` +
-    `${v.ok ? 'rispetta' : 'non rispetta'} tutte le regole.</p><table class="dati"><tbody>` +
+    `${v.ok ? 'rispetta' : 'non rispetta'} tutte le regole${v.preferenze ? ' tassative' : ''}.</p><table class="dati"><tbody>` +
     v.controlli.map(([regola, ok, dove]) => `<tr><td class="${ok ? 'si' : 'no'}">${ok ? '✓' : '✗'}</td><td>${esc(regola)}</td>` +
-      `<td class="nota">${esc(dove)}</td></tr>`).join('') + '</tbody></table>';
+      `<td class="nota">${esc(dove)}</td></tr>`).join('') + '</tbody></table>' +
+    // le preferenze: le giornate che non rispettano la regola sulle ore buche (non rendono l'orario non valido)
+    (v.preferenze && v.preferenze.fuori ? `<details><summary>Le ${numero(v.preferenze.fuori)} giornate con ore buche fuori regola` +
+      `${v.preferenze.fuori > v.preferenze.dove.length ? ' (le prime ' + v.preferenze.dove.length + ')' : ''}</summary><p class="nota">` +
+      v.preferenze.dove.map(esc).join('<br>') + '</p></details>' : '');
 }
 
 // ---- l'orario ----

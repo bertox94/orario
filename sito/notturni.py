@@ -26,7 +26,7 @@ import time
 
 from . import archivio, programma, prove
 
-TEMPO = 120                          # i secondi che ogni caso ha, finche' non lo si cambia dalla pagina
+TEMPO = 30                           # i secondi che ogni caso ha, finche' non lo si cambia dalla pagina
 _lock = threading.Lock()             # le richieste arrivano da piu' fili insieme: una alla volta qui
 # il giro in corso: il suo numero, il processo che sta girando, e se e' stato chiesto di fermarlo
 _giro = {'numero': None, 'processo': None, 'fermare': False}
@@ -121,7 +121,11 @@ def _esegui_caso(caso, tempo):
         r = {k: s.get(k) for k in ('esito', 'secondi', 'celle')}
         # di ogni metodo l'esito e i secondi (orario/insieme.py): si vede sempre come vanno tutti e due
         if 'metodi' in s:
-            r['metodi'] = {nome: [m['esito'], m['secondi']] for nome, m in s['metodi'].items()}
+            r['metodi'] = {nome: [m['esito'], m['secondi'], m.get('costo'), m.get('ottimo')]
+                           for nome, m in s['metodi'].items()}
+        # con le ore buche come preferenza: quante giornate fuori regola ha l'orario, e se e' il minimo
+        if 'costo' in s:
+            r.update(costo=s['costo'], giornate=s.get('giornate'), ottimo=s.get('ottimo'))
         if 'verifica' in s:
             r['verificato'] = bool(s['verifica']['ok'])
         return r

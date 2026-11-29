@@ -4,7 +4,8 @@
 <h1>Test notturni</h1>
 <p class="nota">Un elenco di casi che si rifanno tutti insieme, in un giro, per vedere se i risultati cambiano quando
   cambia il programma. Di ogni caso si tengono l'esito, il tempo, se l'orario passa la verifica, e come sono
-  andati i due metodi che lo cercano insieme (HiGHS e CP-SAT).</p>
+  andati i due metodi che lo cercano insieme (HiGHS e CP-SAT). Il numero accanto a «trovato» sono le giornate di
+  docente con ore buche fuori regola (★: è dimostrato che meno non si può).</p>
 
 <h2>Il giro</h2>
 <div class="riquadro">
@@ -80,12 +81,16 @@ function rispetto(c) {
   return ['uguale', ''];
 }
 
+// il costo di un orario, quando le ore buche sono una preferenza: le giornate di docente fuori regola, e una
+// stellina se e' dimostrato che meno non si puo'
+const costo = (c, ottimo) => c == null ? '' : ` <span class="nota" title="giornate di docente con ore buche fuori regola${ottimo ? ': il minimo' : ''}">${numero(c)}${ottimo ? '★' : ''}</span>`;
+
 // la cella di un metodo in un risultato: il suo esito e i suoi secondi (vuota nei giri fatti con un metodo solo)
 function metodo(r, nome) {
   const m = r.metodi && r.metodi[nome];
   if (!m) return '<td></td>';
   const certo = ['trovato', 'impossibile'].includes(m[0]);
-  return `<td class="${certo ? '' : 'nota'}">${esc(m[0])}${certo ? ' ' + m[1].toFixed(1).replace('.', ',') + ' s' : ''}</td>`;
+  return `<td class="${certo ? '' : 'nota'}">${esc(m[0])}${certo ? ' ' + m[1].toFixed(1).replace('.', ',') + ' s' : ''}${costo(m[2], m[3])}</td>`;
 }
 
 // quanti casi ha deciso ogni metodo (trovato o impossibile), e in quanti e' stato l'unico: il confronto tra i due
@@ -95,7 +100,11 @@ function contoMetodi(n) {
   const certo = (c, nome) => c.ultimo.metodi[nome] && ['trovato', 'impossibile'].includes(c.ultimo.metodi[nome][0]);
   const h = con.filter(c => certo(c, 'highs')).length, p = con.filter(c => certo(c, 'cpsat')).length;
   const soloH = con.filter(c => certo(c, 'highs') && !certo(c, 'cpsat')).length, soloP = con.filter(c => certo(c, 'cpsat') && !certo(c, 'highs')).length;
-  return ` Con una risposta certa: HiGHS ${numero(h)} (${numero(soloH)} solo lui), CP-SAT ${numero(p)} (${numero(soloP)} solo lui).`;
+  // e, dove tutti e due hanno un orario con il suo costo: chi ha il migliore
+  const due = con.filter(c => (c.ultimo.metodi.highs || [])[2] != null && (c.ultimo.metodi.cpsat || [])[2] != null);
+  const meglioH = due.filter(c => c.ultimo.metodi.highs[2] < c.ultimo.metodi.cpsat[2]).length, meglioP = due.filter(c => c.ultimo.metodi.cpsat[2] < c.ultimo.metodi.highs[2]).length;
+  return ` Con una risposta certa: HiGHS ${numero(h)} (${numero(soloH)} solo lui), CP-SAT ${numero(p)} (${numero(soloP)} solo lui).` +
+    (due.length ? ` Orario migliore: HiGHS in ${numero(meglioH)} casi, CP-SAT in ${numero(meglioP)}, pari in ${numero(due.length - meglioH - meglioP)}.` : '');
 }
 
 function mostra(n) {
@@ -107,7 +116,7 @@ function mostra(n) {
     return `<tr><td><input type="checkbox" class="scegli" value="${c.numero}" ${scelti.has(c.numero) ? 'checked' : ''} ${gira ? 'disabled' : ''} aria-label="Scegli il caso"></td>` +
       `<td class="num">${c.seme}</td><td class="num">${c.classi}</td><td>${c.ritardi ? 'con' : 'senza'}</td>` +
       (adesso ? '<td colspan="5" class="nota">sta girando…</td>' : !r ? '<td colspan="5" class="nota">mai eseguito</td>'
-        : `<td>${etichetta(r.esito)}${r.verificato === false ? '<span class="male">non valido</span>' : ''}</td>` +
+        : `<td>${etichetta(r.esito)}${r.verificato === false ? '<span class="male">non valido</span>' : ''}${costo(r.costo, r.ottimo)}</td>` +
           `<td class="num">${r.secondi == null ? '' : r.secondi.toFixed(1).replace('.', ',') + ' s'}</td>${metodo(r, 'highs')}${metodo(r, 'cpsat')}<td class="${colore}">${esc(parola)}</td>`) + '</tr>';
   }).join('');
   // quanti casi per esito, in alto accanto al tasto

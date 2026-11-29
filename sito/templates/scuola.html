@@ -28,7 +28,7 @@
 <script>
 // ---- i dati ----
 // Quelli di sito/scuole.py, con i nomi scritti per esteso:
-//   giorni, ore, obbligatorie, materie [nome, tipo di aula], aule [nome, tipo],
+//   giorni, ore, obbligatorie, ore_buche (preferenza | obbligo), materie [nome, tipo di aula], aule [nome, tipo],
 //   docenti [nome, ingresso, uscita, giorno libero], lezioni [classe, materia, docente, codocente o '', ore]
 // La pagina li tiene qui, li cambia a ogni campo modificato e li manda tutti insieme con «Salva».
 let dati = {{ s.dati|tojson }};
@@ -111,11 +111,14 @@ const SEZIONI = {
       `<tr><td>${campo(i, 0, nome)}</td><td>${campo(i, 1, tipo, 'list="tipi"')}</td><td>${togli(i)}</td></tr>`), 'Aggiungi un\'aula'),
   },
   settimana: {
-    spiegazione: 'I giorni e le ore della settimana, con i nomi separati da virgole, e quante prime ore di ogni giorno hanno sempre lezione in tutte le classi.',
+    spiegazione: 'I giorni e le ore della settimana, con i nomi separati da virgole; quante prime ore di ogni giorno hanno sempre lezione in tutte le classi; e come vale la regola sulle ore buche dei docenti.',
     disegna: () => '<div class="modulo">' +
       `<label>Giorni <input id="giorni" size="34" value="${esc(dati.giorni.join(', '))}"></label>` +
       `<label>Ore <input id="ore" size="34" value="${esc(dati.ore.join(', '))}"></label>` +
-      `<label>Prime ore con lezione <input id="obbligatorie" type="number" min="0" value="${dati.obbligatorie}"></label></div>`,
+      `<label>Prime ore con lezione <input id="obbligatorie" type="number" min="0" value="${dati.obbligatorie}"></label>` +
+      `<label>Ore buche dei docenti <select id="ore_buche"><option value="preferenza">una preferenza</option>` +
+      `<option value="obbligo" ${dati.ore_buche === 'obbligo' ? 'selected' : ''}>un obbligo</option></select></label></div>` +
+      '<p class="nota">La regola sulle ore buche (nessuna fino a 3 ore di lezione nel giorno, una possibile con 4, una obbligatoria con 5) come preferenza si può non rispettare: il programma cerca l\'orario con meno giornate fuori regola, e resta tassativo solo che in un giorno non siano più di 2. Come obbligo, un orario che non la rispetta non vale.</p>',
   },
 };
 
@@ -185,6 +188,7 @@ function settimanaCambiata() {
   dati.giorni = nomi('giorni');
   dati.ore = nomi('ore');
   dati.obbligatorie = Math.max(0, Math.min(Math.round(Number(document.getElementById('obbligatorie').value)) || 0, dati.ore.length));
+  dati.ore_buche = document.getElementById('ore_buche').value;
   for (const d of dati.docenti) {
     // chi usciva alla fine esce ancora alla fine; entrata e uscita restano dentro la giornata
     if (d[2] === orePrima || d[2] > dati.ore.length) d[2] = dati.ore.length;

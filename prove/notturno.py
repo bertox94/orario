@@ -46,11 +46,14 @@ def esegui(semi, classi, tempo, parti, parte):
         riga = {'caso': [seme, k, r], 'esito': stato['esito'], 'secondi': stato['secondi'],
                 'risolto_da': stato.get('risolto_da'),
                 'verificato': bool(stato['verifica']['ok']) if 'verifica' in stato else None,
-                'metodi': {nome: [m['esito'], m['secondi'], m.get('verificato')] for nome, m in stato['metodi'].items()}}
+                'costo': stato.get('costo'), 'giornate': stato.get('giornate'), 'ottimo': stato.get('ottimo'),
+                'metodi': {nome: [m['esito'], m['secondi'], m.get('verificato'), m.get('costo'), m.get('ottimo')]
+                           for nome, m in stato['metodi'].items()}}
         righe.append(riga)
         print('%3d/%d  seme %2d, %2d classi, %s ritardi | %-15s | %s' % (
             n, len(casi), seme, k, 'con' if r else 'senza', riga['esito'],
-            ' | '.join('%s: %s %.1f s' % (NOMI.get(nome, nome), m[0], m[1]) for nome, m in riga['metodi'].items())),
+            ' | '.join('%s: %s %.1f s%s' % (NOMI.get(nome, nome), m[0], m[1], '' if m[3] is None else ' costo %d%s' % (m[3], '*' if m[4] else ''))
+                       for nome, m in riga['metodi'].items())),
             flush=True)
     return righe
 
@@ -75,7 +78,7 @@ def riepilogo(righe):
             continue
         certo = [r for r in suoi if r['metodi'][nome][0] in CERTI]
         solo = [r for r in certo if not any(m[0] in CERTI for altro, m in r['metodi'].items() if altro != nome)]
-        t.append('| %s | %d | %d | %d | %.0f |' % (NOMI[nome], len(certo), len(solo),
+        t.append('| %s | %d | %s | %d | %.0f |' % (NOMI[nome], len(certo), len(solo) if len(installati) > 1 else '',
                                                   sum(1 for r in suoi if r['metodi'][nome][0] == 'limite di tempo'),
                                                   sum(r['metodi'][nome][1] for r in suoi)))
     t += ['', '**Allarmi**: %s.' % ('nessuno' if not (non_validi or contrari) else
@@ -84,6 +87,23 @@ def riepilogo(righe):
         t.append('- ORARIO NON VALIDO: %s' % nome_caso(r))
     for r in contrari:
         t.append('- CONTRADDIZIONE: %s (%s)' % (nome_caso(r), ', '.join('%s %s' % (NOMI.get(n, n), m[0]) for n, m in r['metodi'].items())))
+    # le ore buche come preferenza: quanto costano gli orari, e chi dei due trova il migliore
+    con_costo = [r for r in righe if r.get('costo') is not None]
+    if con_costo:
+        zero = sum(1 for r in con_costo if r['costo'] == 0)
+        t += ['', '**Le ore buche dei docenti (preferenza).** %d orari: %d senza nessuna giornata fuori regola; negli altri %d '
+              'in media %.1f giornate fuori regola su %.0f; il minimo e\' dimostrato in %d.' % (
+                  len(con_costo), zero, len(con_costo) - zero,
+                  sum(r['costo'] for r in con_costo if r['costo']) / max(1, len(con_costo) - zero),
+                  sum(r['giornate'] for r in con_costo if r['costo']) / max(1, len(con_costo) - zero),
+                  sum(1 for r in con_costo if r['ottimo']))]
+        due = [r for r in con_costo if all(r['metodi'].get(n, [0, 0, 0, None])[3] is not None for n in NOMI)]
+        if due:
+            h, p = [r['metodi']['highs'][3] for r in due], [r['metodi']['cpsat'][3] for r in due]
+            t += ['', '| Dove tutti e due hanno un orario (%d casi) | HiGHS | CP-SAT |' % len(due), '|---|---|---|',
+                  '| Giornate fuori regola in tutto | %d | %d |' % (sum(h), sum(p)),
+                  '| Casi in cui ha l\'orario migliore | %d | %d |' % (sum(1 for a, b in zip(h, p) if a < b), sum(1 for a, b in zip(h, p) if b < a)),
+                  '| Casi in cui dimostra il minimo | %d | %d |' % (sum(1 for r in due if r['metodi']['highs'][4]), sum(1 for r in due if r['metodi']['cpsat'][4]))]
     senza = [r for r in righe if r['esito'] == 'limite di tempo']
     if senza:
         t += ['', '**Senza risposta** (%d): %s.' % (len(senza), '; '.join(nome_caso(r) for r in senza))]
@@ -105,7 +125,7 @@ def main():
     ap = argparse.ArgumentParser(description='I test notturni fuori dal sito.')
     ap.add_argument('--semi', default='0-19')
     ap.add_argument('--classi', default='3-14')
-    ap.add_argument('--tempo', type=float, default=60, help='i secondi per caso')
+    ap.add_argument('--tempo', type=float, default=30, help='i secondi per caso')
     ap.add_argument('--parti', type=int, default=1)
     ap.add_argument('--parte', type=int, default=1)
     ap.add_argument('--esce', help='il file dove scrivere i risultati (JSON)')

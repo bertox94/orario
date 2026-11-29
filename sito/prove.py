@@ -15,7 +15,10 @@ import time
 
 from . import archivio, programma
 
-TEMPO = 300   # i secondi che il programma ha per un caso
+# i secondi che il programma ha per un caso (o quelli della variabile SITO_TEMPO). Con le ore buche come preferenza un
+# caso che non arriva a zero giornate fuori regola li usa tutti per migliorare l'orario: l'orario si vede subito, e
+# con «Ferma» si tiene quello che c'e'
+TEMPO = int(os.environ.get('SITO_TEMPO') or 300)
 # le richieste arrivano da piu' fili insieme: una alla volta qui (rientrante: chi lo tiene puo' chiamare prova())
 _lock = threading.RLock()
 _in_corso = {'numero': None, 'processo': None}   # la prova che sta girando e il suo processo
@@ -76,7 +79,12 @@ def prova(numero):
     stato = archivio.leggi(_file(numero, 'stato.json'), {})
     gira = in_corso() == numero
     if not gira and stato.get('in_corso', 1):   # finita senza dirlo: fermata, o il sito si e' riavviato
-        stato = dict(stato, in_corso=0, esito='fermata' if info.get('fermata') else 'interrotta')
+        come = 'fermata' if info.get('fermata') else 'interrotta'
+        if stato.get('orario'):
+            # aveva gia' un orario e lo stava migliorando: l'orario resta, e si dice come e' finita
+            stato = dict(stato, in_corso=0, finita=come)
+        else:
+            stato = dict(stato, in_corso=0, esito=come)
     return {'info': info, 'stato': dict(stato, gira=gira)}
 
 

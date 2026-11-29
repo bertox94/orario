@@ -29,6 +29,7 @@ Indice
 19. Le scuole scritte a mano: le pagine «Scuole»
 20. I due metodi insieme: HiGHS e CP-SAT
 21. I test notturni su GitHub
+22. Le ore buche dei docenti come preferenza
 
 ---
 
@@ -87,7 +88,8 @@ Le regole di un orario valido:
    le sue classi insieme. Le sue ore buche (ore senza lezione tra la sua prima e la sua ultima lezione del giorno:
    quelle prima della prima e dopo l'ultima non contano) dipendono da quante ore insegna quel giorno: fino a 3 ore,
    nessuna; con 4 ore, nessuna o una; con 5 ore, esattamente una: la pausa è obbligatoria (`ORE_PER_UNA_BUCA` = 4,
-   `BUCHE_AL_GIORNO` = 1). Chi entra alle 10, fa due ore di seguito ed esce non ne ha nessuna.
+   `BUCHE_AL_GIORNO` = 1). Chi entra alle 10, fa due ore di seguito ed esce non ne ha nessuna. Questa parte sulle
+   ore buche può essere un obbligo o, se non si dice altro, una **preferenza** (capitolo 22).
 7. **La giornata della classe.** In ogni classe le prime ore di ogni giorno (le obbligatorie) hanno lezione, e dopo
    un'ora buca la classe quel giorno non ha più lezione.
 8. **Le aule.** Ogni lezione si fa in un'aula del tipo che la sua materia chiede, e in un'aula c'è una classe per
@@ -105,7 +107,8 @@ Una scuola, nel programma e nello stato, è scritta così:
 
 ```
 {"giorni": [nomi], "ore": [nomi], "classi": [nomi], "obbligatorie": N,
- "ore_di_seguito": 3, "classi_al_giorno": 3, "buche_al_giorno": 1, "ore_per_una_buca": 4,
+ "ore_di_seguito": 3, "classi_al_giorno": 3, "buche_al_giorno": 1, "ore_per_una_buca": 4, "tetto_buche": 2,
+ "ore_buche": "preferenza" | "obbligo",
  "lezioni_al_giorno": 5,
  "docenti": [[nome, ingresso, uscita, giorno libero], ...],
  "materie": [[nome, tipo di aula], ...], "aule": [[nome, tipo], ...],
@@ -137,6 +140,8 @@ lezione	C01	2	Scienze	Sirius	Zelda
 
 - `giorni` e `ore`: i nomi, nell'ordine.
 - `obbligatorie N`: le prime N ore di ogni giorno hanno sempre lezione (ridotto tra 0 e il numero di ore).
+- `ore_buche preferenza` oppure `ore_buche obbligo`: come vale la regola sulle ore buche dei docenti (capitolo 22).
+  Se la riga manca: preferenza. Il generatore dei casi casuali non la scrive.
 - `docente NOME INGRESSO [USCITA [LIBERO]]`: ingresso e uscita sono indici di ore (ingresso 0 = dalla prima; senza
   uscita = fino alla fine); il docente insegna nelle ore da INGRESSO a USCITA − 1, e l'uscita deve venire dopo
   l'ingresso. LIBERO è il nome di un giorno o `qualunque` (se manca: qualunque). Nell'esempio Zelda entra
@@ -369,7 +374,8 @@ arriva a `verifica` non è un orario di quel caso.
  "secondi": S,                          quando è arrivata quella risposta (se non c'è: quando hanno finito tutti)
  "celle": C,
  "scuola": {...},                       come nel capitolo 2
- "metodi": {"highs": {"esito", "secondi", "verificato"}, "cpsat": {...}},   capitolo 20
+ "costo": N, "giornate": M, "ottimo": true | false,   con le ore buche come preferenza: capitolo 22
+ "metodi": {"highs": {"esito", "secondi", "verificato", "costo", "ottimo"}, "cpsat": {...}},   capitolo 20
  "orario": [voce | -1, ...],            solo con «trovato»: un numero per cella
  "aule": [aula | -1, ...],              solo con «trovato»: l'aula di ogni cella
  "verifica": {"ok": 0 | 1, "controlli": [[regola, 0 | 1, dove], ...]}}   solo con «trovato»
@@ -454,7 +460,7 @@ Mentre la prova gira la pagina chiede lo stato ogni secondo.
 
 - **Il giro.** «Avvia il giro» (spento se non ci sono casi, o se gira un giro o una prova) e «Ferma»; una riga che
   dice del giro in corso (casi fatti su quanti) o dell'ultimo (numero, quando, come è finito, il tempo per caso, se è
-  partito da solo). Le impostazioni: «Ogni caso ha al massimo N secondi» (da 1 a 3600; in partenza 120), «ogni notte
+  partito da solo). Le impostazioni: «Ogni caso ha al massimo N secondi» (da 1 a 3600; in partenza 30), «ogni notte
   il giro parte da solo alle HH:MM» (in partenza spento, 22:00), e «Salva».
 - **I cambiamenti.** Una tabella per tipo, solo quelli che ci sono: Allarmi; Non risolto → Risolto; Risolto → Non
   risolto; Altri cambiamenti. In ogni riga: seme, classi, ritardi, l'esito di prima (con il giro) e quello di adesso.
@@ -519,8 +525,8 @@ I tempi non si confrontano: cambiano da una volta all'altra.
 | Casi casuali | 6 giorni × 6 ore, 5 obbligatorie; 30–36 ore per classe; lezioni da 1 a 6 ore; 5–24 ore per docente; ingresso al più alla quarta ora |
 | Tentativi del generatore | 20.000 |
 | Classi di un caso casuale | in pratica fino a circa 70; da 84 in su mai |
-| Tempo di una prova | 300 secondi |
-| Tempo di un caso dei test notturni | da 1 a 3600 secondi (in partenza 120) |
+| Tempo di una prova | 300 secondi (o quelli della variabile `SITO_TEMPO`) |
+| Tempo di un caso dei test notturni | da 1 a 3600 secondi (in partenza 30) |
 | Casi notturni aggiunti per volta | al massimo 2000 |
 | Aggiornamento delle pagine | prova: ogni 1 s; notturni: ogni 2 s |
 
@@ -528,7 +534,7 @@ Il programma non ha un limite di «nodi»: l'unico limite è il tempo.
 
 ## 15. La prova automatica e le verifiche da rifare dopo una modifica
 
-`python3 prove/prova.py` genera **54 casi** e ne cerca l'orario, con 60 secondi l'uno: semi da 0 a 5 × classi 3, 5,
+`python3 prove/prova.py` genera **54 casi** e ne cerca l'orario, con 20 secondi l'uno: semi da 0 a 5 × classi 3, 5,
 8, 12 × senza e con ritardi, più (10, 3, con), (37, 3, con), (4, 7, con), (1, 14, con), (2, 20, senza), (3, 30,
 con). Di ognuno confronta con `prove/attesi.json` tre cose: l'impronta del caso generato (i primi 12 caratteri dello
 SHA-256 del testo: se cambia, è cambiato il generatore), l'esito, e se l'orario passa la verifica. «Limite di tempo»
@@ -718,14 +724,15 @@ macchine di GitHub (GitHub Actions: gratis per i repository pubblici), anche a R
 **Che cosa fa** (`.github/workflows/notturni.yml`). Ogni notte all'1:23 UTC, oppure a mano dal tasto «Run workflow»
 della scheda «Actions» (scegliendo semi, classi e secondi per caso): quattro macchine installano scipy e ortools e
 fanno girare ognuna un quarto dei casi; una quinta mette insieme i risultati e scrive il riepilogo. Di norma: semi
-0–19, classi 3–14, senza e con ritardi (480 casi), 60 secondi per caso.
+0–19, classi 3–14, senza e con ritardi (480 casi), 30 secondi per caso.
 
 **Lo script** (`prove/notturno.py`). Per ogni caso lancia i due metodi insieme (`orario/insieme.py`) e tiene:
 l'esito, i secondi, chi ha risposto per primo, se l'orario passa la verifica e, per ogni metodo, esito, secondi e
 verifica. `--parti N --parte I` prende un caso ogni N, partendo dall'I-esimo. `--riepilogo FILE…` mette insieme i
 risultati e scrive in Markdown: quanti casi per esito; per ogni metodo in quanti casi ha dato una risposta certa, in
 quanti è stato l'unico, quanti ne ha lasciati al limite e i secondi in tutto; gli allarmi; i casi senza risposta; i
-casi in cui ha risposto uno solo dei due.
+casi in cui ha risposto uno solo dei due; e, con le ore buche come preferenza, quanto costano gli orari e chi dei due
+trova il migliore (capitolo 22).
 
 **Dove si legge.** Nella scheda «Actions» del repository, aprendo l'ultima esecuzione di «Test notturni»: il
 riepilogo è nella pagina, e in fondo si scaricano `risultati.json` e `riepilogo.md`.
@@ -736,4 +743,62 @@ fallita, e GitHub avvisa per posta.
 Questi risultati non compaiono nella pagina «Test notturni» del sito, che legge i file del Raspberry. GitHub
 sospende le esecuzioni a orario dopo 60 giorni senza attività nel repository: basta riattivarle dalla scheda
 «Actions».
+
+## 22. Le ore buche dei docenti come preferenza
+
+Dal 29 novembre 2026 (richiesta di Alb) la regola sulle ore buche dei docenti (la seconda parte della regola 6:
+nessuna fino a 3 ore di lezione nel giorno, una possibile con 4, una obbligatoria con 5) può valere in due modi. Lo
+dice la scuola (`ore_buche` nel file del caso e nella scuola; nella pagina dei dati, sezione «Settimana»); se non lo
+dice, è una preferenza. I casi casuali sono quindi tutti a preferenza.
+
+- **Obbligo**: come prima. Un orario che non la rispetta non vale.
+- **Preferenza**: resta tassativo solo un tetto, **mai più di 2 ore buche in un giorno** (`TETTO_BUCHE`), oltre al
+  massimo di 5 ore di lezione. Ogni giornata di un docente che non rispetta la regola si può fare, ma «costa» 1: il
+  **costo** di un orario è il numero di queste giornate, e si cerca l'orario che costa meno. Un orario a costo zero
+  rispetta la regola per intero.
+
+**Perché.** Come obbligo, questa regola lasciava senza risposta 61 casi su 480 (con 60 secondi e i due metodi
+insieme). Come preferenza un orario c'è quasi sempre, e si sa quante giornate sono fuori regola e quali.
+
+**Che cosa cambia nei risultati.** «Trovato» ha in più il costo, le giornate di lezione in tutto, e `ottimo`: è
+dimostrato che meno di così non si può (lo è sempre a costo zero). «Impossibile» vuol dire che non reggono le regole
+tassative. La verifica controlla le tassative, e a parte elenca le giornate fuori regola (`preferenze`: quante, su
+quante, e le prime 30 in parole: «Rossi, Mar: 3 ore di lezione, 2 ore buche»); queste non rendono l'orario non
+valido.
+
+**Come lo cerca HiGHS** (`esatto.py`), in tre tempi:
+1. un orario qualunque che rispetti le tassative (per le ore buche, solo il tetto): arriva presto, e dice subito se
+   il caso è impossibile; se costa zero è già il migliore;
+2. con metà del tempo che resta, la regola intera come obbligo: se un orario così c'è, costa zero ed è il migliore
+   (cercare «uno che rispetta tutto» è molto più veloce che cercare «il migliore»);
+3. altrimenti, nel tempo che resta, l'orario che costa meno: per ogni docente e giorno un'incognita «pagata», che se
+   vale 1 rende sempre vere le righe della regola per quella giornata; si rende minima la somma delle pagate.
+
+**Come lo cerca CP-SAT** (`cpsat.py`): la tabella delle giornate consentite ha una colonna in più, quanto costa la
+giornata (0 o 1); ci stanno tutte le giornate sotto il tetto, e si rende minima la somma dei costi. Gli orari
+migliori li passa avanti man mano che li trova (non più di uno ogni due secondi).
+
+**Insieme** (`insieme.py`). Un metodo può mandare un orario prima di aver finito. Nello stato va sempre l'orario
+valido che costa meno tra quelli arrivati; `secondi` e `risolto_da` sono del primo orario arrivato. I metodi
+continuano fino alla loro risposta o al loro tempo: un caso che non arriva a costo zero, e di cui nessuno dimostra il
+minimo, usa tutto il tempo.
+
+**Nel sito.**
+- *Pagina della prova*: sotto l'esito una frase («8 giornate di docente su 40 non rispettano la regola sulle ore
+  buche», e se è dimostrato il minimo, se i metodi stanno ancora cercando, o se il tempo è finito); nella riga di
+  ogni metodo il suo costo; nel riquadro della verifica l'elenco delle giornate fuori regola. L'orario si vede al
+  primo che arriva e si ridisegna quando ne arriva uno migliore. **«Ferma» tiene l'orario che c'è**: la prova resta
+  «trovato», e si dice che la ricerca è stata fermata. Finché una prova sta migliorando, non se ne può avviare
+  un'altra.
+- *Elenco delle prove*: accanto a «trovato», le giornate fuori regola.
+- *Test notturni*: accanto a «trovato» e a ogni metodo il costo, con ★ se è il minimo; in alto, in quanti casi ha
+  l'orario migliore l'uno, l'altro, o sono pari. Il costo non entra nei cambiamenti: cambia da una volta all'altra.
+- *Pagina dei dati di una scuola*, sezione «Settimana»: «Ore buche dei docenti: una preferenza / un obbligo».
+
+**Sui tempi.** HiGHS, a migliorare, è lento: su un caso da 8 classi dopo 30 secondi restano 25 giornate fuori
+regola su 104. Quanto fa CP-SAT lo misurano i test notturni su GitHub (qui non si può eseguire).
+
+Come è stato provato: il modello di CP-SAT, nei due modi, con il finto risolutore (3.600 orari rovinati: come la
+verifica, e le giornate pagate sono quelle fuori regola); HiGHS nei due modi su casi veri; i due metodi insieme, con
+l'orario intermedio, con il finto OR-Tools; le pagine nel browser.
 

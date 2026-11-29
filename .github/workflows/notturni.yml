@@ -18,7 +18,7 @@ on:
         default: '3-14'
       tempo:
         description: 'I secondi per caso'
-        default: '60'
+        default: '30'
 
 jobs:
   # i casi, divisi in quattro parti che girano insieme su quattro macchine
@@ -39,7 +39,7 @@ jobs:
         run: >
           python3 prove/notturno.py
           --semi "${{ inputs.semi || '0-19' }}" --classi "${{ inputs.classi || '3-14' }}"
-          --tempo "${{ inputs.tempo || '60' }}"
+          --tempo "${{ inputs.tempo || '30' }}"
           --parti 4 --parte ${{ matrix.parte }} --esce risultati-${{ matrix.parte }}.json
       - uses: actions/upload-artifact@v4
         with:

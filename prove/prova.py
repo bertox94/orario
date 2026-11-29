@@ -23,7 +23,8 @@ sys.path.insert(0, RADICE)
 from orario import genera, insieme, scuola   # noqa: E402 (dopo aver detto dove sta il programma)
 
 ATTESI = os.path.join(RADICE, 'prove', 'attesi.json')
-TEMPO = 60    # i secondi che ogni caso ha
+TEMPO = 20    # i secondi che ogni caso ha (con le ore buche come preferenza un caso che non arriva a zero giornate
+              # fuori regola li usa tutti, per migliorare l'orario)
 # i casi: una griglia piccola (semi, classi, con e senza ritardi) e alcuni casi scelti: i due piu' grandi, due che la
 # ricerca di prima non risolveva, e uno impossibile che la ricerca di prima non riusciva a dimostrare
 CASI = [(seme, classi, ritardi) for seme in range(6) for classi in (3, 5, 8, 12) for ritardi in (0, 1)] + \
