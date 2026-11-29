@@ -10,6 +10,15 @@
     <button id="fai" {{ 'disabled' if in_corso }} title="Salva i dati e fa partire una prova">Fai l'orario</button></form>
   <span id="stato-salvataggio"></span>
 </div>
+{# «Fai l'orario» e' spento mentre gira una prova (una alla volta): si dice quale, e la si puo' fermare da qui #}
+{% if in_corso %}
+<div class="rigo">
+  <span class="nota">«Fai l'orario» è spento perché sta girando <a href="{{ url_for('prova', n=in_corso) }}">la prova {{ in_corso }}</a>
+    (una alla volta; può durare fino a {{ tempo }} secondi, mentre migliora l'orario). Torna acceso quando finisce, o fermandola.</span>
+  <form method="post" action="{{ url_for('ferma') }}"><input type="hidden" name="poi" value="{{ request.path }}">
+    <button class="secondario piccolo">Ferma la prova {{ in_corso }}</button></form>
+</div>
+{% endif %}
 <div id="problemi" class="messaggio" hidden></div>
 
 <div class="rigo" id="sezioni">

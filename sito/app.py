@@ -113,7 +113,7 @@ def crea_app():
         if not s:
             abort(404)
         return render_template('scuola.html', s=s, problemi=scuole.problemi(s['dati']), in_corso=prove.in_corso(),
-                               prove=prove.della_scuola(n),
+                               prove=prove.della_scuola(n), tempo=prove.TEMPO,
                                lezioni_al_giorno=LEZIONI_AL_GIORNO, regole=REGOLE)
 
     @app.route('/scuola/<int:n>/salva', methods=['POST'])
