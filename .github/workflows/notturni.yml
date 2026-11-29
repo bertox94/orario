@@ -1,30 +1,61 @@
-# I test notturni su GitHub: ogni notte i casi casuali con i due metodi insieme (HiGHS e CP-SAT), su macchine di
-# GitHub (gratis per i repository pubblici). Il riepilogo si legge nella scheda «Actions» del repository, aprendo
-# l'ultima esecuzione; i risultati per caso si scaricano da li' (risultati.json). Se un orario non passa la verifica
-# o i due metodi si contraddicono, l'esecuzione risulta fallita e GitHub manda una mail.
-# Si puo' lanciare anche a mano (tasto «Run workflow»), scegliendo semi, classi e secondi per caso.
-name: Test notturni
+# I test su GitHub (si chiamavano «test notturni», quando partivano ogni notte), su macchine di GitHub (gratis per i
+# repository pubblici). Due controlli:
+# - le regole (prove/regole.py): orari giusti e orari rovinati, giudicati dalla verifica e dai due metodi;
+# - i casi (prove/notturno.py): i casi casuali con i due metodi insieme (HiGHS e CP-SAT).
+# Partono una volta alla settimana, a ogni modifica del programma in main, e quando lo si chiede (dal sito, o dal
+# tasto «Run workflow»).
+# - I casi e i secondi per caso stanno in prove/notturni.json: li cambia la pagina «Test» del sito.
+# - Il riepilogo si legge nella scheda «Actions» del repository, aprendo l'ultima esecuzione.
+# - I risultati si pubblicano nel ramo «notturni-risultati» (risultati.json; prima.json: quelli della volta prima;
+#   dentro ci sono anche quelli delle regole): da li' li legge il sito.
+# - Se un orario non passa la verifica, i due metodi si contraddicono, o sulle regole c'e' un disaccordo,
+#   l'esecuzione risulta fallita e GitHub manda una mail.
+# Si puo' lanciare anche a mano (tasto «Run workflow»): senza scrivere niente fa i casi del file; scrivendo semi e
+# classi fa quelli, per una prova, e non pubblica i risultati.
+name: Test
 
 on:
   schedule:
-    - cron: '23 1 * * *'        # ogni notte all'1:23 UTC (le 2:23 o le 3:23 in Italia)
+    - cron: '23 1 * * 1'        # ogni lunedi' all'1:23 UTC (le 2:23 o le 3:23 in Italia): la notte dopo la domenica
+  push:                         # e a ogni modifica del programma (non quando il sito cambia solo i casi)
+    branches: [main]
+    paths: ['orario/**', 'prove/notturno.py', 'prove/regole.py', '.github/workflows/notturni.yml']
   workflow_dispatch:
     inputs:
       semi:
-        description: 'I semi, da-a'
-        default: '0-19'
+        description: 'I semi, da-a (vuoto: i casi di prove/notturni.json)'
+        default: ''
       classi:
         description: 'Le classi, da-a'
-        default: '3-14'
+        default: ''
       tempo:
-        description: 'I secondi per caso'
-        default: '30'
+        description: 'I secondi per caso (vuoto: quelli di prove/notturni.json)'
+        default: ''
+
+permissions:
+  contents: write               # per pubblicare i risultati nel ramo «notturni-risultati»
 
 jobs:
+  # le regole: orari giusti e rovinati, giudicati dalla verifica, da HiGHS e da CP-SAT
+  regole:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install scipy ortools
+      - run: python3 prove/regole.py --esce regole.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regole
+          path: regole.json
+
   # i casi, divisi in quattro parti che girano insieme su quattro macchine
   casi:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
@@ -38,17 +69,16 @@ jobs:
       - name: I casi della parte ${{ matrix.parte }}
         run: >
           python3 prove/notturno.py
-          --semi "${{ inputs.semi || '0-19' }}" --classi "${{ inputs.classi || '3-14' }}"
-          --tempo "${{ inputs.tempo || '30' }}"
+          --semi "${{ inputs.semi }}" --classi "${{ inputs.classi }}" --tempo "${{ inputs.tempo }}"
           --parti 4 --parte ${{ matrix.parte }} --esce risultati-${{ matrix.parte }}.json
       - uses: actions/upload-artifact@v4
         with:
           name: parte-${{ matrix.parte }}
           path: risultati-${{ matrix.parte }}.json
 
-  # il riepilogo: mette insieme le quattro parti
+  # il riepilogo: mette insieme le quattro parti, e pubblica i risultati per il sito
   riepilogo:
-    needs: casi
+    needs: [casi, regole]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -57,6 +87,10 @@ jobs:
         with:
           pattern: parte-*
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: regole
       - name: Il riepilogo
         run: |
           python3 - <<'PY'
@@ -64,12 +98,40 @@ jobs:
           righe = [r for f in sorted(glob.glob('risultati-*.json')) for r in json.load(open(f))]
           json.dump(righe, open('risultati.json', 'w'))
           PY
-          python3 prove/notturno.py --riepilogo risultati.json | tee riepilogo.md >> "$GITHUB_STEP_SUMMARY"
-          exit ${PIPESTATUS[0]}
+          allarme=0
+          python3 prove/notturno.py --riepilogo risultati.json > riepilogo.md || allarme=1
+          if test -s regole.json; then python3 prove/regole.py --riepilogo regole.json >> riepilogo.md || allarme=1; fi
+          cat riepilogo.md >> "$GITHUB_STEP_SUMMARY"
+          exit $allarme
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: risultati
           path: |
             risultati.json
+            regole.json
             riepilogo.md
+      # per il sito: i risultati di questa volta e quelli della volta prima, in un ramo a parte fatto solo di loro
+      # (non quando i casi sono stati scelti a mano: e' una prova)
+      - name: Pubblica i risultati per il sito
+        if: always() && !inputs.semi && !inputs.classi
+        run: |
+          test -s risultati.json || exit 0
+          mkdir pubblica
+          curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/notturni-risultati/risultati.json" -o pubblica/prima.json || rm -f pubblica/prima.json
+          python3 - <<'PY'
+          import json, os, time
+          tempo = "${{ inputs.tempo }}" or json.load(open('prove/notturni.json'))['tempo']
+          json.dump({'quando': int(time.time()), 'commit': "${{ github.sha }}", 'esecuzione': "${{ github.run_id }}",
+                     'tempo': float(tempo), 'righe': json.load(open('risultati.json')),
+                     'regole': json.load(open('regole.json')) if os.path.exists('regole.json') else None},
+                    open('pubblica/risultati.json', 'w'))
+          PY
+          cp riepilogo.md pubblica/
+          cd pubblica
+          git init -q -b notturni-risultati
+          git config user.name "Test notturni"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "I risultati dei test notturni"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" notturni-risultati

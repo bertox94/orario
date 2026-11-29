@@ -74,12 +74,15 @@ python3 -m sito avvia --porta 8000                  # solo su questo computer
 python3 -m sito avvia --host 0.0.0.0 --porta 8000   # visibile dalla rete locale (Raspberry)
 ```
 
-- **Prove**: seme, classi, ritardi, «Fai l'orario». La pagina della prova mostra l'esito (trovato, impossibile,
-  limite di tempo), il tempo, la verifica regola per regola, l'orario e il caso.
-- **Scuole**: i dati di una scuola vera, scritti a mano (docenti con entrata, uscita e giorno libero; lezioni;
-  materie; aule; la settimana), e «Fai l'orario».
-- **Test notturni**: un elenco di casi rifatti tutti insieme, a mano o ogni notte; mostra che cosa è cambiato
-  rispetto al giro prima.
+- **Scuole**: i dati di ogni scuola (docenti con entrata, uscita e giorno libero; lezioni; materie; aule; la
+  settimana; le regole), scritti a mano o generati a caso da un seme, e «Fai l'orario»: la pagina della prova mostra
+  in tempo reale l'esito (trovato, impossibile, limite di tempo), la verifica regola per regola, l'orario e il caso.
+- **Test**: li esegue GitHub una volta alla settimana, a ogni modifica del programma, e quando lo si chiede dalla
+  pagina. Sono due: le regole (orari giusti e orari rovinati apposta, giudicati dalla verifica e dai due metodi, che
+  devono essere d'accordo: `prove/regole.py`) e i casi (480 scuole casuali di cui si rifà l'orario). La pagina cambia
+  i casi che GitHub esegue (il file `prove/notturni.json`: ogni cambiamento è un commit in `main`) e mostra i
+  risultati dell'ultima esecuzione e che cosa è cambiato rispetto a quella prima. Per cambiare i casi serve un token di GitHub nel file
+  `sito/lavoro/github_token` (`DESCRIZIONE.md`, capitolo 16).
 
 I dati del sito sono file in `sito/lavoro/` (o nella cartella della variabile `SITO_LAVORO`).
 

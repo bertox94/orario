@@ -2,30 +2,20 @@
 {% set i, s = p.info, p.stato %}
 {% block titolo %}Orario · prova {{ i.numero }}{% endblock %}
 {% block contenuto %}
-<p><a href="{{ url_for('indice') }}">← Tutte le prove</a></p>
-{% if i.scuola is defined %}<h1>Prova {{ i.numero }}: {{ i.nome }}</h1>
-{% else %}<h1>Prova {{ i.numero }}: seme {{ i.seme }}, {{ i.classi }} classi, {{ 'con' if i.ritardi else 'senza' }} ritardi</h1>{% endif %}
-<p><span id="esito" class="esito"></span> <span id="tempo"></span></p>
+{% if c_e_la_scuola %}<p><a href="{{ url_for('pagina_scuola', n=i.scuola) }}">← {{ i.nome }}: i dati e le altre prove</a></p>
+{% else %}<p><a href="{{ url_for('pagina_scuole') }}">← Tutte le scuole</a></p>{% endif %}
+<h1>{{ i.nome }}: prova {{ i.numero }}</h1>
+<p><span id="esito" class="esito"></span> <span id="tempo"></span> <span class="nota">avviata il {{ i.inizio|data }}</span></p>
 <p id="costo" hidden></p>
 <table class="dati" id="metodi" hidden></table>
 <div class="rigo">
   <form method="post" action="{{ url_for('ferma') }}" id="ferma" hidden>
     <input type="hidden" name="poi" value="{{ request.path }}"><button class="secondario">Ferma</button></form>
-  {% if i.scuola is defined %}
-  {# una prova su una scuola: si rifa' con i dati che la scuola ha adesso, e si torna ai suoi dati #}
+  {# si rifa' con i dati che la scuola ha adesso #}
   {% if c_e_la_scuola %}
   <form method="post" action="{{ url_for('orario_scuola', n=i.scuola) }}">
     <button class="secondario" id="rifai" title="Una prova nuova, con i dati che la scuola ha adesso">Rifai</button></form>
-  <a href="{{ url_for('pagina_scuola', n=i.scuola) }}">I dati della scuola</a>
   {% else %}<button class="secondario" id="rifai" hidden></button>{% endif %}
-  {% else %}
-  <form method="post" action="{{ url_for('avvia') }}">
-    <input type="hidden" name="seme" value="{{ i.seme }}"><input type="hidden" name="classi" value="{{ i.classi }}">
-    <input type="hidden" name="ritardi" value="{{ 'con' if i.ritardi else 'senza' }}">
-    <button class="secondario" id="rifai" title="Una prova nuova sullo stesso caso">Rifai</button></form>
-  <form method="post" action="{{ url_for('notturno_da_prova') }}"><input type="hidden" name="prova" value="{{ i.numero }}">
-    <button class="secondario" title="Il caso di questa prova entra tra i test notturni">Aggiungi ai notturni</button></form>
-  {% endif %}
 </div>
 <p id="messaggio" class="messaggio" hidden></p>
 <div id="verifica" class="riquadro" hidden></div>

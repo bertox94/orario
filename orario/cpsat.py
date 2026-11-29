@@ -263,3 +263,29 @@ def risolvi(scuola, tempo=300, intanto=None, fili=None, partenza_da=None, partit
     orario = orario_da(risolutore.Value)
     # «ottimo»: CP-SAT ha finito (con la preferenza: ha dimostrato che meno di cosi' non si paga)
     return TROVATO, orario, conti.aule(orario), secondi, stato == cp_model.OPTIMAL
+
+
+def accetta(scuola, orario):
+    """Per i test delle regole (prove/regole.py): questo modello accetta questo orario? Si fissano le x e le b ai
+    valori dell'orario e si chiede a CP-SAT se il resto si puo' completare. Ritorna (accettato, costo), come
+    esatto.accetta."""
+    G, O, C = len(scuola['giorni']), len(scuola['ore']), len(scuola['classi'])
+    m, x, b = modello(scuola)
+    messe = set()
+    for cella, v in enumerate(orario):
+        g, h, k = cella // C // O, cella // C % O, cella % C
+        chiave = (k, g, h) if v == BUCA else (v, g, h)
+        if chiave not in (b if v == BUCA else x) or (v != BUCA and scuola['voci'][v][0] != k):
+            return False, None   # una cosa che il modello non prevede nemmeno (regola 3, regola 7, o un'altra classe)
+        messe.add((v == BUCA, chiave))
+    for chiave, incognita in x.items():
+        m.Add(incognita == int((False, chiave) in messe))
+    for chiave, incognita in b.items():
+        m.Add(incognita == int((True, chiave) in messe))
+    risolutore = cp_model.CpSolver()
+    risolutore.parameters.max_time_in_seconds = 60.0
+    risolutore.parameters.num_search_workers = 1
+    stato = risolutore.Solve(m)
+    if stato not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return False, None
+    return True, int(round(risolutore.ObjectiveValue())) if scuola['ore_buche'] == PREFERENZA else None

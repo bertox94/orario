@@ -1,186 +1,180 @@
 {% extends 'base.html' %}
-{% block titolo %}Orario · test notturni{% endblock %}
+{% block titolo %}Orario · test{% endblock %}
 {% block contenuto %}
-<h1>Test notturni</h1>
-<p class="nota">Un elenco di casi che si rifanno tutti insieme, in un giro, per vedere se i risultati cambiano quando
-  cambia il programma. Di ogni caso si tengono l'esito, il tempo, se l'orario passa la verifica, e come sono
-  andati i due metodi che lo cercano insieme (HiGHS e CP-SAT).</p>
-<p class="nota">Le regole: nei casi casuali valgono tutte le regole fisse, e la regola sulle ore buche dei docenti è una
-  preferenza. Il numero accanto a «trovato» dice in quante giornate di docente quella preferenza non è rispettata
-  (★: è dimostrato che meno non si può). «da HiGHS»: CP-SAT non aveva ancora un orario suo, ed è ripartito dal primo
-  di HiGHS per migliorarlo.</p>
+<h1>Test</h1>
+<p class="nota">Due controlli sul programma, che GitHub esegue sulle sue macchine una volta alla settimana (la notte tra
+  domenica e lunedì), a ogni modifica del programma, e quando lo si chiede da qui. Non li esegue questo computer.
+  I test sono di due tipi: scuole generate a caso (seme, classi, con o senza ritardi) di cui si rifà l'orario, per
+  vedere se i risultati cambiano quando cambia il programma; e le regole, provate con orari giusti e orari sbagliati
+  apposta (i due metodi devono accettare i primi e rifiutare i secondi, come fa la verifica).</p>
+<p class="nota">Le regole: valgono tutte le regole fisse, e la regola sulle ore buche dei docenti è una preferenza. Il numero
+  accanto a «trovato» dice in quante giornate di docente quella preferenza non è rispettata (★: è dimostrato che meno
+  non si può). «da HiGHS»: CP-SAT non aveva ancora un orario suo, ed è ripartito dal primo di HiGHS per migliorarlo.</p>
+{% if n.errore %}<p class="messaggio">{{ n.errore }}</p>{% endif %}
 
-<h2>Il giro</h2>
+<h2>Su GitHub</h2>
 <div class="riquadro">
-  <div class="rigo">
-    <form method="post" action="{{ url_for('avvia_giro') }}"><button id="avvia">Avvia il giro</button></form>
-    <form method="post" action="{{ url_for('ferma_giro') }}" id="ferma" hidden><button class="secondario">Ferma</button></form>
-    <span id="stato-giro"></span>
-  </div>
+  <p id="ultima"></p>
+  <form method="post" action="{{ url_for('esegui_notturni') }}" class="rigo">
+    <button {{ 'disabled' if not n.puo_scrivere }} title="GitHub rifà subito i test delle regole e tutti i casi: i risultati arrivano dopo circa 40 minuti">Esegui adesso su GitHub</button>
+  </form>
   <form method="post" action="{{ url_for('impostazioni_notturni') }}" class="rigo">
     <label>Ogni caso ha al massimo
-      <input type="number" name="secondi" min="1" max="{{ max_secondi }}" step="1" value="{{ n.impostazioni.tempo }}"> secondi</label>
-    <label><input type="checkbox" name="notte" value="si" {{ 'checked' if n.impostazioni.notte }}> ogni notte il giro parte da solo alle</label>
-    <input type="time" name="ora" value="{{ n.impostazioni.ora }}" aria-label="Ora del giro della notte">
-    <button class="secondario">Salva</button>
+      <input type="number" name="secondi" min="1" max="{{ max_secondi }}" step="1" value="{{ n.tempo }}" {{ 'disabled' if not n.puo_scrivere }}> secondi</label>
+    <button class="secondario" {{ 'disabled' if not n.puo_scrivere }}>Salva</button>
   </form>
+  {% if n.puo_scrivere %}
+  <p class="nota">Ogni cambiamento fatto qui (i casi, il tempo) va subito nel file <code>prove/notturni.json</code> del
+    repository: GitHub lo usa dalla prossima esecuzione.</p>
+  {% else %}
+  <p class="nota">Su questo computer non c'è il token di GitHub: i casi si leggono ma non si cambiano, e l'esecuzione non si avvia. Per farlo da
+    qui, il token va scritto nel file <code>github_token</code> della cartella di lavoro del sito (vedi LEGGIMI.md).</p>
+  {% endif %}
 </div>
 
 <h2>I cambiamenti</h2>
-{% if not n.cambiamenti %}
-<p class="nota">Nessun cambiamento: ogni caso ha il risultato di cui hai già preso visione (la prima volta, il primo che ha avuto).</p>
-{% else %}
-<p class="nota">Una tabella per tipo di cambiamento. Un caso resta nella sua tabella finché non premi «Visto»; poi torna solo se il risultato cambia ancora.</p>
-{% for t in n.cambiamenti %}
-<details open>
-  <summary>{{ t.titolo }} <span class="esito esito-{{ {'risolto': 'trovato', 'altro': 'limite-di-tempo'}.get(t.chiave, 'impossibile') }}">{{ t.casi|length|numero }}</span></summary>
-  <div class="scorre"><table class="dati">
-    <thead><tr><th class="num">Seme</th><th class="num">Classi</th><th>Ritardi</th><th>Prima</th><th>Adesso</th>
-      <th><form method="post" action="{{ url_for('visto_notturni') }}"><input type="hidden" name="numeri" value="{{ t.casi|map(attribute='numero')|join(',') }}">
-        <button class="piccolo secondario">{{ 'Visto' if t.casi|length == 1 else 'Visti tutti e %d'|format(t.casi|length) }}</button></form></th></tr></thead>
-    <tbody>{% for c in t.casi %}
-      <tr><td class="num">{{ c.seme }}</td><td class="num">{{ c.classi }}</td><td>{{ 'con' if c.ritardi else 'senza' }}</td>
-        <td><span class="esito esito-{{ c.prima.esito|replace(' ', '-') }}">{{ c.prima.esito }}</span> <span class="nota">giro {{ c.prima.giro }}</span></td>
-        <td><span class="esito esito-{{ c.ultimo.esito|replace(' ', '-') }}">{{ c.ultimo.esito }}</span> <span class="nota">giro {{ c.ultimo.giro }}</span>
-          {% if c.ultimo.verificato is sameas false %}<span class="male">non valido</span>{% endif %}</td>
-        <td></td></tr>{% endfor %}
-    </tbody>
-  </table></div>
-</details>
-{% endfor %}
-{% endif %}
+<div id="cambiamenti"></div>
 
-<h2>I casi</h2>
+<h2>I test</h2>
 <form method="post" action="{{ url_for('aggiungi_notturni') }}" class="modulo riquadro">
   <label>Semi da <input type="number" name="semi_da" min="0" value="0"></label>
   <label>a <input type="number" name="semi_a" min="0" value="9"></label>
   <label>Classi da <input type="number" name="classi_da" min="1" max="{{ max_classi }}" value="3"></label>
   <label>a <input type="number" name="classi_a" min="1" max="{{ max_classi }}" value="14"></label>
   <label>Ritardi <select name="ritardi"><option value="tutti">senza e con</option><option value="senza">senza</option><option value="con">con</option></select></label>
-  <button class="secondario">Aggiungi i casi</button>
+  <button class="secondario" {{ 'disabled' if not n.puo_scrivere }}>Aggiungi i casi</button>
 </form>
 <form method="post" action="{{ url_for('togli_notturni') }}" id="togli" class="rigo">
-  <input type="hidden" name="numeri">
+  <input type="hidden" name="casi">
   <button class="secondario" disabled>Togli i casi scelti</button>
   <span class="nota" id="conto"></span>
 </form>
 <div class="scorre"><table class="dati" id="casi">
   <thead><tr><th><input type="checkbox" id="tutti" aria-label="Scegli tutti i casi"></th><th class="num">Seme</th><th class="num">Classi</th><th>Ritardi</th>
-    <th>Esito</th><th class="num">Tempo</th><th>HiGHS</th><th>CP-SAT</th><th>Rispetto al giro prima</th></tr></thead>
+    <th>Esito</th><th class="num">Primo orario</th><th>HiGHS</th><th>CP-SAT</th><th>Rispetto alla volta prima</th></tr></thead>
   <tbody></tbody>
 </table></div>
 {% endblock %}
 {% block script %}
 <script>
-const URL_STATO = '{{ url_for('stato_notturni') }}';
-let ultima = {{ n|tojson }};
-const scelti = new Set();
+// n e' la situazione (sito/notturni.py): tempo, puo_scrivere, ultima e prima (le due esecuzioni di GitHub), e i casi,
+// ognuno con «ultimo» e «prima»: le sue righe nelle due esecuzioni (quelle di prove/notturno.py), o null.
+// Di ogni metodo la riga ha [esito, secondi, verificato, costo, ottimo, partito_da].
+const n = {{ n|tojson }};
+const REPO = 'https://github.com/{{ repo }}';
+const chiave = c => `${c.seme}-${c.classi}-${c.ritardi}`;
+const scelti = new Set();   // i casi scelti con le caselle (le loro chiavi)
 
-// come e' andato un caso rispetto all'esecuzione prima (con lo stesso tempo a disposizione): una parola e il suo colore
-function rispetto(c) {
-  const a = c.prima, b = c.ultimo;
-  if (!a || a.tempo !== b.tempo) return ['', ''];
-  if (a.esito !== b.esito) return [`prima: ${a.esito}`, b.esito === 'trovato' ? 'si' : a.esito === 'trovato' ? 'no' : ''];
-  return ['uguale', ''];
-}
+// il costo di un orario: le giornate di docente fuori dalla preferenza sulle ore buche, e una stellina se e'
+// dimostrato che meno non si puo'
+const costo = (c, ottimo) => c == null ? '' : ` <span class="nota" title="giornate di docente fuori dalla preferenza sulle ore buche${ottimo ? ': il minimo' : ''}">${numero(c)}${ottimo ? '★' : ''}</span>`;
+const secondi = s => s == null ? '' : s.toFixed(1).replace('.', ',') + ' s';
 
-// il costo di un orario, quando le ore buche sono una preferenza: le giornate di docente fuori regola, e una
-// stellina se e' dimostrato che meno non si puo'
-const costo = (c, ottimo) => c == null ? '' : ` <span class="nota" title="giornate di docente con ore buche fuori regola${ottimo ? ': il minimo' : ''}">${numero(c)}${ottimo ? '★' : ''}</span>`;
-
-// la cella di un metodo in un risultato: il suo esito e i suoi secondi (vuota nei giri fatti con un metodo solo)
+// la cella di un metodo: il suo esito, i suoi secondi, il costo del suo orario
 function metodo(r, nome) {
   const m = r.metodi && r.metodi[nome];
   if (!m) return '<td></td>';
   const certo = ['trovato', 'impossibile'].includes(m[0]);
-  return `<td class="${certo ? '' : 'nota'}">${esc(m[0])}${certo ? ' ' + m[1].toFixed(1).replace('.', ',') + ' s' : ''}${costo(m[2], m[3])}${m[4] ? ' <span class="nota" title="Non aveva ancora un orario suo: è ripartito dal primo di HiGHS e lo ha migliorato">da HiGHS</span>' : ''}</td>`;
+  return `<td class="${certo ? '' : 'nota'}">${esc(m[0])}${certo ? ' ' + secondi(m[1]) : ''}${costo(m[3], m[4])}` +
+    `${m[5] ? ' <span class="nota" title="Non aveva ancora un orario suo: è ripartito dal primo di HiGHS e lo ha migliorato">da HiGHS</span>' : ''}</td>`;
 }
 
-// quanti casi ha deciso ogni metodo (trovato o impossibile), e in quanti e' stato l'unico: il confronto tra i due
-function contoMetodi(n) {
-  const con = n.casi.filter(c => c.ultimo && c.ultimo.metodi);
-  if (!con.length) return '';
-  const certo = (c, nome) => c.ultimo.metodi[nome] && ['trovato', 'impossibile'].includes(c.ultimo.metodi[nome][0]);
-  const h = con.filter(c => certo(c, 'highs')).length, p = con.filter(c => certo(c, 'cpsat')).length;
-  const soloH = con.filter(c => certo(c, 'highs') && !certo(c, 'cpsat')).length, soloP = con.filter(c => certo(c, 'cpsat') && !certo(c, 'highs')).length;
-  // e, dove tutti e due hanno un orario con il suo costo: chi ha il migliore
-  const due = con.filter(c => (c.ultimo.metodi.highs || [])[2] != null && (c.ultimo.metodi.cpsat || [])[2] != null);
-  const meglioH = due.filter(c => c.ultimo.metodi.highs[2] < c.ultimo.metodi.cpsat[2]).length, meglioP = due.filter(c => c.ultimo.metodi.cpsat[2] < c.ultimo.metodi.highs[2]).length;
-  return ` Con una risposta certa: HiGHS ${numero(h)} (${numero(soloH)} solo lui), CP-SAT ${numero(p)} (${numero(soloP)} solo lui).` +
-    (due.length ? ` Orario migliore: HiGHS in ${numero(meglioH)} casi, CP-SAT in ${numero(meglioP)}, pari in ${numero(due.length - meglioH - meglioP)}.` : '') +
-    // la staffetta: in quanti casi CP-SAT e' ripartito dal primo orario di HiGHS
-    (con.some(c => (c.ultimo.metodi.cpsat || [])[4]) ? ` CP-SAT è ripartito dall'orario di HiGHS in ${numero(con.filter(c => (c.ultimo.metodi.cpsat || [])[4]).length)}.` : '');
+// il risultato di un caso rispetto alla volta prima: la parola, e il colore (si: migliorato; no: peggiorato)
+function rispetto(c) {
+  const a = c.prima, b = c.ultimo;
+  if (!a || !b) return ['', ''];
+  if (a.esito !== b.esito) return [`prima: ${a.esito}`, b.esito === 'trovato' ? 'si' : a.esito === 'trovato' ? 'no' : ''];
+  if (a.costo != null && b.costo != null && a.costo !== b.costo) return [`prima: ${numero(a.costo)} giornate`, b.costo < a.costo ? 'si' : 'no'];
+  return ['uguale', ''];
 }
 
-function mostra(n) {
-  // n e' la situazione (notturni.situazione): impostazioni, giro, casi, cambiamenti
-  const g = n.giro, gira = n.in_corso !== null;
-  document.querySelector('#casi tbody').innerHTML = n.casi.map(c => {
-    const r = c.ultimo, adesso = gira && g && g.adesso === c.numero;
-    const [parola, colore] = r ? rispetto(c) : ['', ''];
-    return `<tr><td><input type="checkbox" class="scegli" value="${c.numero}" ${scelti.has(c.numero) ? 'checked' : ''} ${gira ? 'disabled' : ''} aria-label="Scegli il caso"></td>` +
+// in alto: l'ultima esecuzione di GitHub
+function mostraUltima() {
+  const u = n.ultima, p = document.getElementById('ultima');
+  if (!u) return void (p.textContent = n.errore ? '' : 'GitHub non ha ancora pubblicato risultati: arrivano dopo la prossima esecuzione.');
+  p.innerHTML = `Ultima esecuzione: ${quando(u.quando)}, con ${u.tempo} secondi per caso` +
+    (u.commit ? `, sul programma al commit <a href="${REPO}/commit/${esc(u.commit)}">${esc(u.commit.slice(0, 7))}</a>` : '') + '. ' +
+    (u.esecuzione ? `<a href="${REPO}/actions/runs/${esc(u.esecuzione)}">Il riepilogo su GitHub</a>.` : '');
+}
+
+// i cambiamenti rispetto alla volta prima: i test con un esito diverso, o con un orario che costa di piu' o di meno
+function mostraCambiamenti() {
+  const box = document.getElementById('cambiamenti');
+  const regole = n.regole.filter(r => r.prima && r.prima !== r.esito);
+  if (!n.prima) return void (box.innerHTML = '<p class="nota">Si vedono dalla seconda esecuzione: ne serve una con cui confrontare.</p>');
+  const cambiati = n.casi.map(c => [c, rispetto(c)]).filter(([, [parola]]) => parola && parola !== 'uguale');
+  if (!cambiati.length && !regole.length) return void (box.innerHTML = `<p class="nota">Nessuno: ogni test ha lo stesso risultato della volta prima (${quando(n.prima.quando)}).</p>`);
+  box.innerHTML = `<p class="nota">Rispetto alla volta prima (${quando(n.prima.quando)}${n.prima.tempo !== n.ultima.tempo ? `, che aveva ${n.prima.tempo} secondi per caso` : ''}):</p>` +
+    '<div class="scorre"><table class="dati"><thead><tr><th class="num">Seme</th><th class="num">Classi</th><th>Ritardi</th><th>Prima</th><th>Adesso</th></tr></thead><tbody>' +
+    regole.map(r => `<tr><td colspan="3">${esc(r.nome)}</td><td>${etichetta(r.prima)}</td><td class="${r.esito === 'superato' ? 'si' : 'no'}">${etichetta(r.esito)}</td></tr>`).join('') +
+    cambiati.map(([c, [, colore]]) => `<tr><td class="num">${c.seme}</td><td class="num">${c.classi}</td><td>${c.ritardi ? 'con' : 'senza'}</td>` +
+      `<td>${etichetta(c.prima.esito)}${costo(c.prima.costo, c.prima.ottimo)}</td>` +
+      `<td class="${colore}">${etichetta(c.ultimo.esito)}${costo(c.ultimo.costo, c.ultimo.ottimo)}${c.ultimo.verificato === false ? '<span class="male">non valido</span>' : ''}</td></tr>`).join('') +
+    '</tbody></table></div>';
+}
+
+// un test delle regole, come riga della tabella: il nome al posto di seme, classi e ritardi; per ogni metodo in
+// quanti orari e' d'accordo con la verifica
+function rigaRegola(r) {
+  const m = nome => r.metodi[nome] === undefined ? '<td class="nota">non installato</td>' : `<td>${numero(r.metodi[nome])} orari su ${numero(r.orari)}</td>`;
+  return `<tr><td></td><td colspan="3">${esc(r.nome)}</td><td>${etichetta(r.esito)}</td><td></td>${m('highs')}${m('cpsat')}` +
+    `<td class="${!r.prima || r.prima === r.esito ? '' : r.esito === 'superato' ? 'si' : 'no'}">${!r.prima ? '' : r.prima === r.esito ? 'uguale' : 'prima: ' + esc(r.prima)}</td></tr>`;
+}
+
+// la tabella dei test (prima le regole, poi i casi), e in alto quanti per esito e il confronto tra i due metodi
+function mostraCasi() {
+  document.querySelector('#casi tbody').innerHTML = n.regole.map(rigaRegola).join('') + n.casi.map(c => {
+    const r = c.ultimo, [parola, colore] = rispetto(c);
+    return `<tr><td><input type="checkbox" class="scegli" value="${chiave(c)}" ${scelti.has(chiave(c)) ? 'checked' : ''} ${n.puo_scrivere ? '' : 'disabled'} aria-label="Scegli il caso"></td>` +
       `<td class="num">${c.seme}</td><td class="num">${c.classi}</td><td>${c.ritardi ? 'con' : 'senza'}</td>` +
-      (adesso ? '<td colspan="5" class="nota">sta girando…</td>' : !r ? '<td colspan="5" class="nota">mai eseguito</td>'
+      (!r ? '<td colspan="5" class="nota">non ancora eseguito</td>'
         : `<td>${etichetta(r.esito)}${r.verificato === false ? '<span class="male">non valido</span>' : ''}${costo(r.costo, r.ottimo)}</td>` +
-          `<td class="num">${r.secondi == null ? '' : r.secondi.toFixed(1).replace('.', ',') + ' s'}</td>${metodo(r, 'highs')}${metodo(r, 'cpsat')}<td class="${colore}">${esc(parola)}</td>`) + '</tr>';
+          `<td class="num">${secondi(r.secondi)}</td>${metodo(r, 'highs')}${metodo(r, 'cpsat')}<td class="${colore}">${esc(parola)}</td>`) + '</tr>';
   }).join('');
-  // quanti casi per esito, in alto accanto al tasto
   const esiti = {};
-  for (const c of n.casi) { const e = c.ultimo ? c.ultimo.esito : 'mai eseguito'; esiti[e] = (esiti[e] || 0) + 1; }
-  document.getElementById('conto').innerHTML = `${numero(n.casi.length)} casi: ` +
-    Object.entries(esiti).map(([e, q]) => `<span class="esito esito-${esc(e.replace(/ /g, '-'))}">${numero(q)} ${esc(e)}</span>`).join('') + contoMetodi(n);
-  // la frase sul giro: quello in corso, o l'ultimo
-  let t = 'Nessun giro ancora.';
-  if (g) {
-    const fatti = Object.keys(g.risultati).length;
-    t = gira ? `Giro ${g.numero} in corso: ${numero(fatti)} casi fatti su ${numero(g.casi)}.`
-             : `Ultimo giro: il ${g.numero}, del ${quando(g.inizio)}, ${g.stato}; ${numero(fatti)} casi su ${numero(g.casi)}, ${g.tempo ? 'al massimo ' + g.tempo + ' secondi per caso' : 'fatto con il programma di prima'}` +
-               (g.da_solo ? ', partito da solo.' : '.');
-  }
-  if (n.prova !== null && !gira) t += ' Sta girando una prova: il giro si può avviare quando finisce.';
-  document.getElementById('stato-giro').textContent = t;
-  // i tasti: «Avvia» solo se c'e' qualcosa da fare e niente gira; «Ferma» solo mentre gira
-  document.getElementById('avvia').disabled = gira || !n.casi.length || n.prova !== null;
-  document.getElementById('ferma').hidden = !gira;
+  for (const c of n.casi) { const e = c.ultimo ? c.ultimo.esito : 'non ancora eseguito'; esiti[e] = (esiti[e] || 0) + 1; }
+  for (const r of n.regole) esiti[r.esito] = (esiti[r.esito] || 0) + 1;
+  // dove un orario c'e': quante giornate fuori dalla preferenza in tutto, e in quanti casi nessuna
+  const con = n.casi.filter(c => c.ultimo && c.ultimo.costo != null);
+  const m = (c, nome) => (c.ultimo.metodi || {})[nome] || [];
+  const certo = (c, nome) => ['trovato', 'impossibile'].includes(m(c, nome)[0]);
+  const fatti = n.casi.filter(c => c.ultimo && c.ultimo.metodi);
+  document.getElementById('conto').innerHTML = `${numero(n.casi.length + n.regole.length)} test: ` +
+    Object.entries(esiti).map(([e, q]) => `<span class="esito esito-${esc(e.replace(/ /g, '-'))}">${numero(q)} ${esc(e)}</span>`).join('') +
+    (con.length ? ` Orari che rispettano anche la preferenza: ${numero(con.filter(c => c.ultimo.costo === 0).length)} su ${numero(con.length)}; ` +
+      `negli altri, ${numero(con.reduce((a, c) => a + c.ultimo.costo, 0))} giornate fuori in tutto.` : '') +
+    (fatti.length ? ` Con una risposta certa: HiGHS ${numero(fatti.filter(c => certo(c, 'highs')).length)}, CP-SAT ${numero(fatti.filter(c => certo(c, 'cpsat')).length)}` +
+      ` (ripartito dall'orario di HiGHS in ${numero(fatti.filter(c => m(c, 'cpsat')[5]).length)}).` : '');
   aggiornaScelti();
 }
 
 // le caselle dei casi da togliere
 const tutti = document.getElementById('tutti'), togli = document.getElementById('togli');
 function aggiornaScelti() {
-  const ci_sono = new Set(ultima.casi.map(c => c.numero)), tasto = togli.querySelector('button');
-  // un caso scelto che nel frattempo e' stato tolto non conta piu'
-  for (const x of [...scelti]) if (!ci_sono.has(x)) scelti.delete(x);
-  tutti.checked = ci_sono.size > 0 && scelti.size === ci_sono.size;
-  tutti.indeterminate = scelti.size > 0 && scelti.size < ci_sono.size;
-  tasto.disabled = !scelti.size || ultima.in_corso !== null;
+  const tasto = togli.querySelector('button');
+  tutti.disabled = !n.puo_scrivere;
+  tutti.checked = n.casi.length > 0 && scelti.size === n.casi.length;
+  tutti.indeterminate = scelti.size > 0 && scelti.size < n.casi.length;
+  tasto.disabled = !scelti.size;
   tasto.textContent = scelti.size === 1 ? 'Togli il caso scelto' : scelti.size ? `Togli i ${numero(scelti.size)} casi scelti` : 'Togli i casi scelti';
 }
 document.querySelector('#casi tbody').addEventListener('change', e => {
   if (!e.target.classList.contains('scegli')) return;
-  e.target.checked ? scelti.add(Number(e.target.value)) : scelti.delete(Number(e.target.value));
+  e.target.checked ? scelti.add(e.target.value) : scelti.delete(e.target.value);
   aggiornaScelti();
 });
 tutti.addEventListener('change', () => {
   scelti.clear();
-  if (tutti.checked) for (const c of ultima.casi) scelti.add(c.numero);
-  mostra(ultima);
+  if (tutti.checked) for (const c of n.casi) scelti.add(chiave(c));
+  mostraCasi();
 });
 togli.addEventListener('submit', e => {
-  if (!confirm(scelti.size === 1 ? 'Togliere il caso scelto?' : `Togliere i ${scelti.size} casi scelti?`)) return e.preventDefault();
-  togli.elements.numeri.value = [...scelti].join(',');
+  if (!confirm(scelti.size === 1 ? 'Togliere il caso scelto dai test di GitHub?' : `Togliere i ${scelti.size} casi scelti dai test di GitHub?`)) return e.preventDefault();
+  togli.elements.casi.value = [...scelti].join(',');
 });
 
-// mentre un giro gira la pagina si aggiorna ogni due secondi; quando finisce si ricarica, con i cambiamenti
-async function segui() {
-  try {
-    ultima = await (await fetch(URL_STATO, {cache: 'no-store'})).json();
-    mostra(ultima);
-    if (ultima.in_corso === null) return location.reload();
-  } catch (e) { /* si riprova */ }
-  setTimeout(segui, 2000);
-}
-mostra(ultima);
-if (ultima.in_corso !== null) setTimeout(segui, 2000);
+mostraUltima();
+mostraCambiamenti();
+mostraCasi();
 </script>
 {% endblock %}

@@ -14,12 +14,21 @@ tutto in Python», e la ricerca in C «toglila da main»). Vedi `LEGGIMI.md` e, 
   metodo: CP-SAT di OR-Tools) e `insieme.py` (dal 27 novembre 2026, richiesta di Alb: i due girano insieme, basta
   che uno risponda, e nei test del sito si vede sempre come vanno tutti e due), `verifica.py` (l'orario
   ricontrollato da capo, senza usare il metodo), `__main__.py` (i comandi `genera`, `risolvi`, `verifica`).
-- `sito/` (Flask, senza login né database): le prove (`prove.py`), le scuole scritte a mano (`scuole.py`: la pagina
-  dove si inseriscono docenti, entrate, uscite, giorni liberi, lezioni, materie e aule) e i test notturni
-  (`notturni.py`). Mostra
-  soltanto: genera i casi con `orario.genera` e lancia `python3 -m orario risolvi` in un processo a parte
-  (`programma.py`). Una cosa alla volta: una prova o un giro.
+- `sito/` (Flask, senza login né database): due schede. **Scuole** (`scuole.py`: i dati di ogni scuola, scritti a
+  mano o generati a caso; `prove.py`: l'orario di una scuola in tempo reale, dalla sua pagina) e **Test notturni**
+  (`notturni.py`, `github.py`). Dal 29 novembre 2026 (richiesta di Alb) la scheda «Prove» sui casi casuali non c'è
+  più, e i test notturni non girano più sul Raspberry: li esegue solo GitHub, e la pagina cambia i casi che GitHub
+  esegue (`prove/notturni.json`) e ne mostra i risultati (ramo `notturni-risultati`). Mostra
+  soltanto: i casi e gli orari li fa il programma.
+- **Attenzione: il sito fa commit in `main`** (con il token di GitHub che sta sul Raspberry) ogni volta che Alb
+  cambia i casi o il tempo dei test notturni dalla pagina: tocca solo `prove/notturni.json`. Prima di un commit:
+  `git pull --rebase origin main`. Quel file non si riscrive da qui senza chiederlo.
 - `prove/prova.py`: la prova automatica (caso generato, esito e verifica su 54 casi).
+- `prove/regole.py` (29 novembre 2026, richiesta di Alb): i test delle regole. Orari giusti e rovinati, giudicati
+  dalla verifica, dai conti di HiGHS e dal modello di CP-SAT, che devono essere d'accordo (`DESCRIZIONE.md`,
+  capitolo 23). Dopo una modifica a una regola va rifatto: `python3 prove/regole.py` (qui solo con HiGHS).
+- I test su GitHub partono una volta alla settimana, a ogni push in `main` che tocca `orario/`, e a richiesta (dal
+  sito o con `gh`): non più ogni notte.
 - `prove/notturno.py` e `.github/workflows/notturni.yml` (27 novembre 2026, richiesta di Alb): ogni notte GitHub fa
   girare 480 casi con i due metodi sulle sue macchine (gratis: il repository è pubblico) e scrive il riepilogo
   nella scheda «Actions». È il solo posto, oltre al Raspberry, dove gira il vero CP-SAT.
@@ -74,8 +83,8 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
 raggiunge: i comandi li lancia Alb. Aggiornare (sul Pi):
 `cd ~/orario && git pull && ~/orario-venv/bin/pip install -r sito/requirements.txt && sudo systemctl restart orario-sito`,
 poi Ctrl+F5. Servono scipy (senza, le prove finiscono «interrotta») e ortools (senza, gira solo HiGHS); non serve più gcc.
-Il sito non usa un database: i suoi file stanno in `sito/lavoro/`. Le prove e i giri fatti con il programma
-in C restano leggibili (esito e orario, senza i passi); i casi dei test notturni restano.
+Il sito non usa un database: i suoi file stanno in `sito/lavoro/` (fuori dal repository; lì sta anche il token di
+GitHub, `github_token`: non va mai in un commit). All'avvio il sito butta le prove che non sono di una scuola.
 
 ## Rami
 

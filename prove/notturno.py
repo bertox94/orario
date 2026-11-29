@@ -2,8 +2,11 @@
 """I test notturni fuori dal sito: tanti casi casuali, i due metodi insieme (orario/insieme.py), e un riepilogo.
 Lo lancia ogni notte GitHub (.github/workflows/notturni.yml); si puo' lanciare anche a mano.
 
+    python3 prove/notturno.py --esce risultati.json
+        fa girare i casi scritti in prove/notturni.json ({"tempo": secondi per caso, "casi": [[seme, classi,
+        ritardi 0 | 1], ...]}: e' il file che la pagina «Test notturni» del sito modifica) e scrive i risultati
     python3 prove/notturno.py --semi 0-19 --classi 3-14 --tempo 60 --esce risultati.json
-        fa girare i casi (semi x classi x senza e con ritardi) e scrive i risultati
+        altri casi, scelti a mano: semi x classi x senza e con ritardi
     ... --parti 4 --parte 2
         solo un quarto dei casi (il secondo): per dividere il lavoro tra piu' macchine
     python3 prove/notturno.py --riepilogo risultati-*.json
@@ -20,6 +23,7 @@ import time
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RADICE)
 
+FILE_DEI_CASI = os.path.join(RADICE, 'prove', 'notturni.json')
 NOMI = {'highs': 'HiGHS', 'cpsat': 'CP-SAT'}
 CERTI = ('trovato', 'impossibile')
 
@@ -30,10 +34,20 @@ def intervallo(testo):
     return range(int(da), int(a or da) + 1)
 
 
-def esegui(semi, classi, tempo, parti, parte):
+def casi_e_tempo(semi, classi, tempo):
+    """I casi da fare e i secondi per caso: quelli chiesti a mano (semi e classi), se no quelli del file dei casi."""
+    with open(FILE_DEI_CASI) as f:
+        scritti = json.load(f)
+    if semi or classi:
+        casi = [(seme, k, r) for seme in intervallo(semi or '0-19') for k in intervallo(classi or '3-14') for r in (0, 1)]
+    else:
+        casi = sorted(tuple(c) for c in scritti['casi'])
+    return casi, float(tempo or scritti['tempo'])
+
+
+def esegui(casi, tempo, parti, parte):
     """I casi di questa parte, uno dopo l'altro. Ritorna una riga per caso."""
     from orario import genera, insieme, scuola   # (qui: per il riepilogo i risolutori non servono)
-    casi = [(seme, k, r) for seme in semi for k in classi for r in (0, 1)]
     casi = casi[parte - 1::parti]   # un caso ogni `parti`, partendo dal numero della parte: cosi' ogni parte ha
                                     # casi piccoli e grandi
     righe = []
@@ -134,9 +148,9 @@ def riepilogo(righe):
 
 def main():
     ap = argparse.ArgumentParser(description='I test notturni fuori dal sito.')
-    ap.add_argument('--semi', default='0-19')
-    ap.add_argument('--classi', default='3-14')
-    ap.add_argument('--tempo', type=float, default=30, help='i secondi per caso')
+    ap.add_argument('--semi', default='', help='da-a; senza semi e classi: i casi di prove/notturni.json')
+    ap.add_argument('--classi', default='', help='da-a')
+    ap.add_argument('--tempo', default='', help='i secondi per caso; se manca: quelli di prove/notturni.json')
     ap.add_argument('--parti', type=int, default=1)
     ap.add_argument('--parte', type=int, default=1)
     ap.add_argument('--esce', help='il file dove scrivere i risultati (JSON)')
@@ -151,7 +165,8 @@ def main():
         sys.stdout.write(testo)
         return 1 if allarme else 0
     partenza = time.time()
-    righe = esegui(intervallo(a.semi), intervallo(a.classi), a.tempo, a.parti, a.parte)
+    casi, tempo = casi_e_tempo(a.semi, a.classi, a.tempo)
+    righe = esegui(casi, tempo, a.parti, a.parte)
     if a.esce:
         with open(a.esce, 'w') as f:
             json.dump(righe, f)

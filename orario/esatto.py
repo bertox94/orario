@@ -352,3 +352,32 @@ def risolvi(scuola, tempo=300, intanto=None):
         ottimo = True
     aule = conti.aule(orario) if orario else None                                           # passo 6
     return esito, orario, aule, time.time() - partenza, bool(orario) and ottimo
+
+
+def accetta(scuola, orario):
+    """Per i test delle regole (prove/regole.py): questi conti accettano questo orario? Si fissano le x e le b ai
+    valori dell'orario e si chiede al risolutore se il resto si puo' completare. Ritorna (accettato, costo): con le
+    ore buche come preferenza si guardano le regole tassative, e il costo e' quello che i conti danno all'orario
+    (None se non e' accettato, o se le ore buche sono un obbligo)."""
+    preferenza = scuola['ore_buche'] == PREFERENZA
+    conti = _Conti(scuola, PREFERENZA if preferenza else OBBLIGO)
+    tabella, minimi, massimi = conti.regole()
+    massimo = conti.vietate()
+    fisso = np.zeros(conti.incognite)
+    for cella, v in enumerate(orario):
+        g, h, k = cella // conti.C // conti.O, cella // conti.C % conti.O, cella % conti.C
+        if v != BUCA and v not in conti.voci_della_classe[k]:
+            return False, None                      # una lezione che non e' di quella classe: non ha nemmeno un posto
+        fisso[conti.b(k, g, h) if v == BUCA else conti.x(v, g, h)] = 1
+    scelte = (conti.V + conti.C) * conti.H          # le x e le b sono le prime incognite
+    if np.any(fisso[:scelte] > massimo[:scelte]):
+        return False, None                          # una x o una b vietata (regola 3, o regola 7)
+    minimo = np.zeros(conti.incognite)
+    minimo[:scelte] = massimo[:scelte] = fisso[:scelte]
+    costo = np.zeros(conti.incognite)
+    costo[conti.pagate] = 1
+    r = milp(costo, constraints=LinearConstraint(tabella, minimi, massimi), integrality=np.ones(conti.incognite),
+             bounds=Bounds(minimo, massimo), options={'time_limit': 60})
+    if r.status != 0:
+        return False, None
+    return True, int(round(r.fun)) if preferenza else None

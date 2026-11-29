@@ -1,5 +1,4 @@
-"""Le prove: un caso, e il suo orario. Il caso e' casuale (seme, classi, ritardi) oppure quello di una scuola scritta
-a mano (scuole.py). Ognuna sta in lavoro/prove/<numero>/, con info.json (di che caso si tratta e quando e'
+"""Le prove: l'orario di una scuola (scuole.py), fatto in tempo reale. Ognuna sta in lavoro/prove/<numero>/, con info.json (di che caso si tratta e quando e'
 partita), caso.txt (il caso, come lo legge il programma) e stato.json (lo stato, scritto dal programma: orario/).
 Una alla volta.
 
@@ -41,7 +40,7 @@ def in_corso():
 
 def avvia(caso, testo):
     """Lancia una prova sul caso scritto in `testo` e ritorna il suo numero. `caso` dice di che caso si tratta, e
-    finisce in info.json: {"seme", "classi", "ritardi"} per un caso casuale, {"scuola", "nome"} per una scuola.
+    finisce in info.json: {"scuola": il suo numero, "nome"}.
     ValueError se un'altra prova sta girando."""
     with _lock:
         if programma.vivo(_in_corso['processo']):
@@ -91,6 +90,18 @@ def prova(numero):
 def tutte():
     """Tutte le prove, dalla piu' recente."""
     return [p for p in (prova(n) for n in reversed(archivio.numeri(_cartella()))) if p]
+
+
+def della_scuola(scuola):
+    """Le prove di una scuola, dalla piu' recente."""
+    return [p for p in tutte() if p['info'].get('scuola') == scuola]
+
+
+def togli_senza_scuola():
+    """Butta le prove che non sono di una scuola: quelle sui casi casuali, di quando c'era la scheda «Prove»."""
+    for numero in archivio.numeri(_cartella()):
+        if 'scuola' not in (archivio.leggi(_file(numero, 'info.json')) or {'scuola': None}):
+            shutil.rmtree(_cartella(numero), ignore_errors=True)
 
 
 def elimina(numero):

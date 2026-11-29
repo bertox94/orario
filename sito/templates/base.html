@@ -9,12 +9,12 @@
 <body>
 <main>
   <header class="testata">
-    <a class="nome" href="{{ url_for('indice') }}">Orario scolastico</a>
+    <a class="nome" href="{{ url_for('pagina_scuole') }}">Orario scolastico</a>
     <nav class="schede">
-      {% set dove = 'notturni' if request.path.startswith('/notturni') else 'scuole' if request.path.startswith('/scuol') else 'prove' %}
-      <a href="{{ url_for('indice') }}" class="{{ 'attiva' if dove == 'prove' }}">Prove</a>
+      {# (la prova di una scuola fa parte delle scuole) #}
+      {% set dove = 'notturni' if request.path.startswith('/notturni') else 'scuole' %}
       <a href="{{ url_for('pagina_scuole') }}" class="{{ 'attiva' if dove == 'scuole' }}">Scuole</a>
-      <a href="{{ url_for('pagina_notturni') }}" class="{{ 'attiva' if dove == 'notturni' }}">Test notturni</a>
+      <a href="{{ url_for('pagina_notturni') }}" class="{{ 'attiva' if dove == 'notturni' }}">Test</a>
     </nav>
   </header>
   {% for m in get_flashed_messages() %}<p class="messaggio">{{ m }}</p>{% endfor %}

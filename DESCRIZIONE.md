@@ -388,39 +388,42 @@ arriva a `verifica` non è un orario di quel caso.
   `SITO_LAVORO`. I file JSON si scrivono a parte e poi si rinominano.
 - Il sito genera i casi da solo (chiamando `orario.genera`) e lancia `python3 -m orario risolvi` in un processo a
   parte, che scrive lo stato in un file: così il sito resta libero e la prova si può fermare.
-- Gira **una cosa alla volta**: una prova oppure un giro di test notturni, mai insieme.
+- Gira **una prova alla volta**. I test notturni non girano qui: li esegue GitHub (capitoli 12 e 21).
 - Aspetto: fondo rosa cipria, testo prugna, un accento rosa lampone e il lilla; titoli con le grazie, il nome del
-  sito in corsivo; tasti a pillola. In cima a ogni pagina il nome («Orario scolastico») e tre schede: «Prove»,
-  «Scuole» e «Test notturni». I messaggi (errori, conferme) compaiono sotto, in un riquadro.
+  sito in corsivo; tasti a pillola. In cima a ogni pagina il nome («Orario scolastico») e due schede: «Scuole» e
+  «Test notturni» (dal 29 novembre 2026, richiesta di Alb: la scheda «Prove» sui casi casuali non c'è più; un caso
+  casuale è una scuola generata a caso, e l'orario in tempo reale si fa dalla pagina di ogni scuola). I messaggi (errori, conferme) compaiono sotto, in un riquadro.
 - I numeri sono scritti all'italiana (punti per le migliaia).
 
 La cartella di lavoro:
 
 ```
-prove/<numero>/info.json        di che caso si tratta (seme, classi, ritardi; oppure scuola e nome), il tempo,
-                                quando è partita, se è stata fermata
+prove/<numero>/info.json        di che scuola si tratta (numero e nome), il tempo, quando è partita, se è stata
+                                fermata
 prove/<numero>/caso.txt         il caso, come lo legge il programma
 prove/<numero>/stato.json       lo stato, scritto dal programma
 scuole/<numero>.json            una scuola scritta a mano: numero, nome, quando è stata modificata, i dati
-notti/casi.json                 i casi dei test notturni
-notti/impostazioni.json         il tempo di ogni caso, il giro della notte (acceso, ora), l'ultimo numero dato a un caso
-notti/giri/<numero>.json        un giro e i suoi risultati
-notti/visti.json                per ogni caso, il risultato di cui si è presa visione
+github_token                    il token di GitHub, una riga: serve a cambiare i casi dei test notturni dal sito
 ```
 
-## 10. La pagina «Prove» (`/`)
+(La cartella `notti/`, dei giri che fino al 29 novembre 2026 si facevano su questo computer, non si usa più.
+All'avvio il sito butta le prove che non sono di una scuola: quelle della vecchia scheda «Prove».)
 
-- Un modulo: **Seme** (da 0), **Classi** (da 1 a 120), **Ritardi** (senza / con), e il tasto **Fai l'orario** (spento
-  se una prova sta girando). I valori iniziali sono quelli dell'ultima prova.
-- Una nota: che cosa decide il seme; che il programma dà l'orario o dimostra che non esiste, di solito in pochi
-  secondi (al massimo 300); una prova alla volta; il collegamento alla prova che sta girando.
-- **Le prove fatte**: una tabella, dalla più recente: casella per sceglierla, numero (collegamento), quando è
-  partita, il caso («seme S, C classi, con/senza ritardi», oppure il nome della scuola, che porta ai suoi dati), esito (etichetta colorata; «non valido» se l'orario non passa la verifica), tempo.
-- **Elimina le prove scelte**: le caselle, una in cima per tutte; il tasto dice quante sono e chiede conferma. La
-  prova che sta girando non si può scegliere.
+## 10. Le prove: l'orario di una scuola in tempo reale
 
-Avviare una prova: si genera il caso (se non si riesce, un messaggio), si lancia il programma con 300 secondi, e si
-passa alla pagina della prova. Il numero di una prova è il più alto esistente più uno.
+Una **prova** è una ricerca dell'orario di una scuola, fatta dal sito e mostrata mentre va. (Fino al 29 novembre 2026
+c'era una pagina «Prove», all'indirizzo `/`, dove si provava un caso casuale scrivendo seme e classi: ora `/` porta
+alle scuole, e un caso casuale si prova creando una scuola generata a caso: capitolo 19.)
+
+- Si avvia dalla pagina della scuola, con **Fai l'orario** (spento se una prova sta girando): si salvano i dati, se
+  non hanno problemi si scrive il caso, si lancia il programma con 300 secondi, e si passa alla pagina della prova.
+  Il numero di una prova è il più alto esistente più uno.
+- In fondo alla pagina della scuola, **Gli orari fatti**: le sue prove dalla più recente, con numero (collegamento),
+  quando è partita, esito (etichetta colorata; «non valido» se l'orario non passa la verifica; le giornate fuori
+  dalla preferenza sulle ore buche), il tempo del primo orario, e «Elimina» (chiede conferma; non per la prova che
+  gira).
+- Nell'elenco delle scuole, la colonna **Ultimo orario**: l'esito dell'ultima prova, che porta alla sua pagina.
+- Eliminare una scuola elimina anche le sue prove.
 
 Gli esiti che una prova può mostrare: quelli del programma («in corso», «trovato», «impossibile», «limite di
 tempo»), più «fermata» (fermata a mano) e «interrotta» (il sito si è riavviato mentre girava, o il programma non è
@@ -430,12 +433,9 @@ partito, per esempio perché manca scipy).
 
 Dall'alto in basso.
 
-- «← Tutte le prove»; il titolo «Prova N: seme S, C classi, con/senza ritardi», oppure «Prova N: nome della
-  scuola»; l'esito (etichetta) e il tempo.
-- I tasti: **Ferma** (solo mentre gira), **Rifai** (una prova nuova sullo stesso caso), **Aggiungi ai notturni** (il
-  caso entra tra i test notturni). Per una prova su una scuola: «Rifai» fa una prova nuova con i dati che la scuola
-  ha adesso, al posto di «Aggiungi ai notturni» c'è il collegamento «I dati della scuola», e se la scuola è stata
-  eliminata non c'è nessuno dei due.
+- «← nome della scuola: i dati e le altre prove»; il titolo «nome della scuola: prova N»; l'esito (etichetta), il
+  tempo e quando è partita.
+- I tasti: **Ferma** (solo mentre gira) e **Rifai** (una prova nuova con i dati che la scuola ha adesso).
 - Un messaggio quando un orario non c'è: «Un orario non esiste: il programma lo dimostra…» per «impossibile»; che
   non si sa, per «limite di tempo»; che cosa è successo, per «fermata» e «interrotta».
 - Il riquadro della **verifica**, quando l'orario c'è: «verificato» o «non valido», e le otto regole con ✓ o ✗ e, per
@@ -456,59 +456,69 @@ Dall'alto in basso.
 
 Mentre la prova gira la pagina chiede lo stato ogni secondo.
 
-## 12. La pagina «Test notturni» (`/notturni`)
+## 12. La pagina «Test» (`/notturni`)
 
-- **Il giro.** «Avvia il giro» (spento se non ci sono casi, o se gira un giro o una prova) e «Ferma»; una riga che
-  dice del giro in corso (casi fatti su quanti) o dell'ultimo (numero, quando, come è finito, il tempo per caso, se è
-  partito da solo). Le impostazioni: «Ogni caso ha al massimo N secondi» (da 1 a 3600; in partenza 30), «ogni notte
-  il giro parte da solo alle HH:MM» (in partenza spento, 22:00), e «Salva».
-- **I cambiamenti.** Una tabella per tipo, solo quelli che ci sono: Allarmi; Non risolto → Risolto; Risolto → Non
-  risolto; Altri cambiamenti. In ogni riga: seme, classi, ritardi, l'esito di prima (con il giro) e quello di adesso.
-  In cima a ogni tabella il tasto **Visto** (o «Visti tutti e N»).
-- **I casi.** Un modulo per aggiungerne: semi da… a…, classi da… a…, ritardi (senza e con / senza / con); al massimo
+(Si chiamava «Test notturni» finché i test partivano ogni notte; l'indirizzo e i nomi dei file sono rimasti.)
+
+Dal 29 novembre 2026 (richiesta di Alb) i test notturni non li esegue più il computer del sito: li esegue GitHub
+(capitolo 21). Partono una volta alla settimana, a ogni modifica del programma, e quando lo si chiede da qui.
+La pagina **cambia i casi** che GitHub esegue, **avvia** un'esecuzione, e **mostra i risultati** dell'ultima:
+i test delle regole (capitolo 23) e i casi. (`sito/notturni.py`, `sito/github.py`.)
+
+- **Su GitHub.** Una riga sull'ultima esecuzione: quando, con quanti secondi per caso, su quale commit del
+  programma (collegamento), e il collegamento al riepilogo su GitHub. «Ogni caso ha al massimo N secondi» (da 1 a
+  3600) e «Salva». **Esegui adesso su GitHub**: chiede a GitHub di rifare subito tutti i test (i risultati arrivano
+  dopo circa 40 minuti).
+- **I cambiamenti.** I test delle regole che hanno cambiato esito, e i casi che rispetto alla volta prima hanno un esito diverso, oppure lo stesso esito con un
+  orario che ha più o meno giornate fuori dalla preferenza: seme, classi, ritardi, prima, adesso (verde se è
+  migliorato, rosso se è peggiorato). Si vedono dalla seconda esecuzione. Non c'è più la «presa visione»: il
+  confronto è sempre con la volta prima.
+- **I test.** Una sola tabella: in cima i dieci test delle regole (capitolo 23), trattati come gli altri (il nome,
+  l'esito «superato» o «fallito», per ogni metodo in quanti orari è d'accordo con la verifica, e il confronto con la
+  volta prima); sotto i casi. Un modulo per aggiungere casi: semi da… a…, classi da… a…, ritardi (senza e con / senza / con); al massimo
   2000 per volta; quelli che ci sono già non si ripetono. «Togli i casi scelti», con le caselle. La tabella: seme,
-  classi, ritardi, esito, tempo, e «rispetto al giro prima» (uguale, o l'esito di prima), e in alto il conto dei casi
-  per esito.
+  classi, ritardi, esito (con le giornate fuori dalla preferenza, ★ se è il minimo), tempo del primo orario, HiGHS,
+  CP-SAT («da HiGHS» nei casi della staffetta), e «rispetto alla volta prima». Un caso appena aggiunto è «non
+  ancora eseguito». In alto: i casi per esito, quanti orari rispettano anche la preferenza e quante giornate
+  restano fuori in tutto, e in quanti casi ogni metodo ha dato una risposta certa.
 
-Come funziona un giro: tutti i casi, uno dopo l'altro, ognuno generato e risolto in una cartella provvisoria con il
-tempo scelto; di ogni caso si tengono esito, secondi, celle e se l'orario passa la verifica. Il file del giro si
-riscrive a ogni caso. Un giro finisce «finito», «fermato», «interrotto» (il sito si è riavviato) o con un errore. Il
-giro della notte: un orologio guarda ogni 20 secondi se è l'ora scelta e se oggi non è già partito.
+**Dove stanno i casi.** Nel file `prove/notturni.json` del repository, ramo `main`:
+`{"tempo": secondi per caso, "casi": [[seme, classi, ritardi 0 | 1], ...]}` (una riga per seme). È il file che GitHub
+legge a ogni esecuzione. Ogni cambiamento fatto dalla pagina (casi aggiunti, casi tolti, il tempo) è **un commit in `main`**
+fatto dal sito, con il messaggio «Test notturni: … dal sito»: GitHub lo usa dall'esecuzione dopo (un cambiamento
+ai casi non ne fa partire una: per quello c'è «Esegui adesso»). Il sito rilegge
+sempre il file da GitHub prima di riscriverlo.
 
-**I cambiamenti: la regola.** Il risultato di un caso è (esito, tempo a disposizione). L'ultimo risultato si confronta
-con il **riferimento**: quello di cui si è presa visione, se era con lo stesso tempo; altrimenti il primo che il caso
-ha avuto con quel tempo. Se è diverso il caso sta tra i cambiamenti finché non si preme «Visto». Il tipo:
-- **allarme**: l'orario non passa la verifica, oppure il caso non è riuscito o non si è generato, oppure uno dei due
-  esiti è «trovato» e l'altro «impossibile» (uno dei due è sbagliato). Un orario che non passa la verifica si mostra
-  anche se è il primo risultato;
-- «risolto» se adesso è trovato, «non risolto» se prima era trovato, altrimenti «altro».
+**Il token.** Per scrivere serve un token di GitHub: la variabile `GITHUB_TOKEN`, oppure una riga nel file
+`github_token` della cartella di lavoro (capitolo 16 per come farlo). Senza token la pagina mostra tutto ma i tasti
+che cambiano i casi sono spenti, e lo dice. Leggere non chiede il token: il repository è pubblico.
 
-I tempi non si confrontano: cambiano da una volta all'altra.
+**Dove stanno i risultati.** GitHub, finita l'esecuzione, li pubblica nel ramo `notturni-risultati` (fatto solo di
+questi file, riscritto ogni volta): `risultati.json` (`{"quando", "commit", "esecuzione", "tempo", "righe"}`: le
+righe sono quelle di `prove/notturno.py`, una per caso; dentro c'è anche `"regole"`, il risultato di
+`prove/regole.py`), `prima.json` (quello della volta prima) e `riepilogo.md`.
+Il sito li legge da lì e li tiene in memoria due minuti. Se GitHub non si raggiunge la pagina lo dice.
 
 ## 13. Tutti gli indirizzi del sito
 
 | Indirizzo | Metodo | Che cosa fa |
 |---|---|---|
-| `/` | GET | La pagina delle prove. |
-| `/avvia` | POST | Avvia una prova (seme, classi, ritardi). |
-| `/prova/N` | GET | La pagina di una prova. |
-| `/prova/N/stato.json` | GET | Lo stato (capitolo 8), più `gira`. |
-| `/ferma` | POST | Ferma la prova che gira. |
-| `/elimina` | POST | Elimina le prove (numeri, separati da virgole). |
+| `/` | GET | Porta a `/scuole`. |
 | `/scuole` | GET | L'elenco delle scuole e il modulo per crearne una. |
 | `/scuole/nuova` | POST | Crea una scuola (nome, partenza: `vuota` o `casuale`; con `casuale` anche seme, classi, ritardi). |
-| `/scuola/N` | GET | La pagina dei dati di una scuola. |
+| `/scuola/N` | GET | La pagina di una scuola: i dati e gli orari fatti. |
 | `/scuola/N/salva` | POST | Salva: il corpo è JSON `{"nome", "dati"}`; risponde `{"problemi": [...]}`, o 400 con `{"errore"}`. |
 | `/scuola/N/orario` | POST | Fa partire una prova con i dati salvati (se non hanno problemi). |
-| `/scuola/N/elimina` | POST | Elimina la scuola (le prove già fatte restano). |
+| `/scuola/N/elimina` | POST | Elimina la scuola e le sue prove. |
+| `/prova/N` | GET | La pagina di una prova. |
+| `/prova/N/stato.json` | GET | Lo stato (capitolo 8), più `gira`. |
+| `/prova/N/elimina` | POST | Elimina la prova, e torna alla sua scuola. |
+| `/ferma` | POST | Ferma la prova che gira. |
 | `/notturni` | GET | La pagina dei test notturni. |
-| `/notturni/stato.json` | GET | La situazione: impostazioni, giro, casi, cambiamenti. |
-| `/notturni/aggiungi` | POST | Aggiunge casi (semi_da, semi_a, classi_da, classi_a, ritardi). |
-| `/notturni/da-prova` | POST | Aggiunge il caso di una prova (prova). |
-| `/notturni/togli` | POST | Toglie casi (numeri). |
-| `/notturni/impostazioni` | POST | Tempo e giro della notte (secondi, notte, ora). |
-| `/notturni/avvia`, `/notturni/ferma` | POST | Avvia o ferma un giro. |
-| `/notturni/visto` | POST | Conferma la presa visione (numeri). |
+| `/notturni/aggiungi` | POST | Aggiunge casi (semi_da, semi_a, classi_da, classi_a, ritardi): un commit su GitHub. |
+| `/notturni/togli` | POST | Toglie casi (`casi`: «seme-classi-ritardi», separati da virgole): un commit su GitHub. |
+| `/notturni/impostazioni` | POST | Il tempo di ogni caso (secondi): un commit su GitHub. |
+| `/notturni/esegui` | POST | Chiede a GitHub di eseguire i test adesso. |
 
 ## 14. I limiti e i numeri fissi, in un posto solo
 
@@ -570,6 +580,14 @@ Sul Raspberry (`raspberry@192.168.1.5`, servizio `orario-sito`, repository in `~
 `cd ~/orario && git pull && ~/orario-venv/bin/pip install -r sito/requirements.txt && sudo systemctl restart orario-sito`,
 poi Ctrl+F5 nel browser.
 
+**Il token di GitHub**, per cambiare dal sito i casi dei test e avviarli (capitolo 12). Si fa una volta sola:
+1. su GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token;
+   «Only select repositories»: `orario`; Repository permissions → **Contents: Read and write** (per cambiare i casi) e **Actions: Read and write** (per
+   «Esegui adesso»); si copia il token;
+2. sul Raspberry: `echo 'IL_TOKEN' > ~/orario/sito/lavoro/github_token && chmod 600 ~/orario/sito/lavoro/github_token`.
+Non serve riavviare. Il file sta nella cartella di lavoro, che non fa parte del repository: il token non va mai in
+un commit.
+
 ## 17. I file del repository
 
 ```
@@ -584,15 +602,18 @@ orario/verifica.py               la verifica dell'orario trovato
 orario/__main__.py               i comandi
 sito/__main__.py                 l'avvio del sito
 sito/app.py                      le pagine e gli indirizzi
-sito/prove.py                    le prove
+sito/prove.py                    le prove: l'orario di una scuola in tempo reale
 sito/scuole.py                   le scuole scritte a mano
-sito/notturni.py                 i test notturni
+sito/notturni.py                 i test notturni: i casi e i risultati di GitHub
+sito/github.py                   leggere e scrivere su GitHub il file dei casi, leggere i risultati
 sito/programma.py                generare un caso e lanciare il programma
 sito/archivio.py                 la cartella di lavoro e i file JSON
-sito/templates/                  base, indice, prova, scuole, scuola, notturni (HTML, con il loro JavaScript)
+sito/templates/                  base, scuole, scuola, prova, notturni (HTML, con il loro JavaScript)
 sito/static/stile.css            lo stile
 prove/prova.py, attesi.json      la prova automatica
-prove/notturno.py                i test notturni fuori dal sito (li lancia GitHub ogni notte)
+prove/notturno.py                i test notturni (li lancia GitHub ogni notte)
+prove/notturni.json              i casi dei test notturni e i secondi per caso (li cambia il sito)
+prove/regole.py                  i test delle regole: orari giusti e rovinati, giudicati in tre modi (capitolo 23)
 .github/workflows/notturni.yml   quando e come GitHub li lancia
 LEGGIMI.md                       la presentazione breve
 DESCRIZIONE.md                   questo documento
@@ -622,7 +643,8 @@ Dove sono le versioni di prima:
 
 ## 19. Le scuole scritte a mano: le pagine «Scuole»
 
-Oltre ai casi casuali il sito tiene i dati di scuole vere, scritti a mano, e ne fa fare l'orario.
+Il sito tiene i dati delle scuole e ne fa fare l'orario. Una scuola si scrive a mano oppure si genera a caso (un
+caso casuale: seme, classi, ritardi) e poi, se si vuole, si cambia.
 
 **I dati di una scuola** (`sito/scuole.py`; un file JSON per scuola), con i nomi scritti per esteso:
 
@@ -719,16 +741,21 @@ Come è stato provato: CP-SAT sul Raspberry, dal ramo `prova/cp-sat` (480 casi).
 che controlla solo le regole: su 3.600 orari rovinati dice la stessa cosa della verifica. Il girare insieme (prima
 risposta, contraddizione, arresto), con un finto OR-Tools a cui risponde HiGHS.
 
-## 21. I test notturni su GitHub
+## 21. I test su GitHub
 
-Oltre ai test notturni del sito (capitolo 12), che girano sul Raspberry, ogni notte gli stessi casi girano sulle
-macchine di GitHub (GitHub Actions: gratis per i repository pubblici), anche a Raspberry spento. (Dal 27 novembre
-2026, richiesta di Alb.)
+Una volta alla settimana (dal 29 novembre 2026, richiesta di Alb: il programma non cambia più ogni giorno; prima
+ogni notte), a ogni modifica del programma in `main` e quando lo si chiede, i test girano sulle macchine di GitHub (GitHub Actions: gratis per i repository
+pubblici), anche a Raspberry spento. (Dal 27 novembre 2026, richiesta di Alb; dal 29 novembre sono gli unici: il
+Raspberry non ne fa più, e la pagina del sito cambia i casi di GitHub e ne mostra i risultati: capitolo 12.)
 
-**Che cosa fa** (`.github/workflows/notturni.yml`). Ogni notte all'1:23 UTC, oppure a mano dal tasto «Run workflow»
-della scheda «Actions» (scegliendo semi, classi e secondi per caso): quattro macchine installano scipy e ortools e
-fanno girare ognuna un quarto dei casi; una quinta mette insieme i risultati e scrive il riepilogo. Di norma: semi
-0–19, classi 3–14, senza e con ritardi (480 casi), 30 secondi per caso.
+**Che cosa fa** (`.github/workflows/notturni.yml`, che su GitHub si chiama «Test»). Ogni lunedì all'1:23 UTC; a ogni
+push in `main` che tocca `orario/`, `prove/notturno.py`, `prove/regole.py` o il workflow (non quando il sito cambia
+solo i casi); dal tasto «Esegui adesso su GitHub» del sito; o a mano dal tasto «Run workflow» della scheda
+«Actions». Una macchina fa i test delle regole (capitolo 23); quattro macchine installano scipy e ortools e fanno girare ognuna un quarto dei casi; una
+quinta mette insieme i risultati, scrive il riepilogo e pubblica i risultati per il sito nel ramo
+`notturni-risultati`. I casi e i secondi per caso sono quelli di `prove/notturni.json` (in partenza: semi 0–19,
+classi 3–14, senza e con ritardi, cioè 480 casi, 30 secondi l'uno). Lanciando a mano si possono scrivere semi,
+classi e secondi: allora fa quelli, come prova, e non pubblica i risultati.
 
 **Lo script** (`prove/notturno.py`). Per ogni caso lancia i due metodi insieme (`orario/insieme.py`) e tiene:
 l'esito, i secondi, chi ha risposto per primo, se l'orario passa la verifica e, per ogni metodo, esito, secondi e
@@ -744,8 +771,7 @@ riepilogo è nella pagina, e in fondo si scaricano `risultati.json` e `riepilogo
 **Gli allarmi.** Un orario che non passa la verifica, o i due metodi che si contraddicono: l'esecuzione risulta
 fallita, e GitHub avvisa per posta.
 
-Questi risultati non compaiono nella pagina «Test notturni» del sito, che legge i file del Raspberry. GitHub
-sospende le esecuzioni a orario dopo 60 giorni senza attività nel repository: basta riattivarle dalla scheda
+GitHub sospende le esecuzioni a orario dopo 60 giorni senza attività nel repository: basta riattivarle dalla scheda
 «Actions».
 
 ## 22. Le ore buche dei docenti come preferenza
@@ -822,4 +848,48 @@ regola su 104. Quanto fa CP-SAT lo misurano i test notturni su GitHub (qui non s
 Come è stato provato: il modello di CP-SAT, nei due modi, con il finto risolutore (3.600 orari rovinati: come la
 verifica, e le giornate pagate sono quelle fuori regola); HiGHS nei due modi su casi veri; i due metodi insieme, con
 l'orario intermedio, con il finto OR-Tools; le pagine nel browser.
+
+## 23. I test delle regole
+
+(29 novembre 2026, richiesta di Alb.) Controllano che le regole funzionino: che un orario giusto sia accettato e uno
+sbagliato rifiutato. Li fa `prove/regole.py`, su GitHub insieme ai casi (capitolo 21); il risultato si legge nella
+pagina «Test» del sito (capitolo 12) e nel riepilogo dell'esecuzione.
+
+**L'idea.** Le otto regole sono scritte tre volte, in tre modi che non hanno niente in comune: nella verifica
+(`verifica.py`: il controllo diretto, cella per cella), nei conti di HiGHS (`esatto.py`: somme tra due numeri) e nel
+modello di CP-SAT (`cpsat.py`: «esattamente uno», implicazioni, tabelle). Se una delle tre scritture fosse sbagliata
+(una regola dimenticata, o troppo stretta), le altre due non sarebbero d'accordo con lei. Il test cerca quel
+disaccordo.
+
+**Che cosa fa**, per ognuna di 10 scuole casuali (da 3 a 13 classi, con e senza ritardi; una sì e una no con le ore
+buche come obbligo, cioè con tutte le regole fisse, le altre come preferenza):
+1. fa l'orario: è un orario giusto;
+2. ne fa 5.000 rovinati a caso (due lezioni della stessa classe scambiate; una lezione tolta; un'altra lezione della
+   stessa classe; una lezione di un'altra classe; da una a tre di queste modifiche), e la verifica dice di ognuno
+   quali regole viola;
+3. ne sceglie alcuni: fino a 6 rimasti giusti; per ogni regola fino a 6 che violano **solo quella**; fino a 12 che
+   ne violano diverse. Quelli che violano una sola regola sono i più utili: chi li rifiuta lo fa proprio per quella
+   regola. (Senza questa scelta il test non si accorgerebbe di una regola scritta male: un orario rovinato a caso
+   viola quasi sempre più regole, e verrebbe rifiutato comunque. Provato sbagliando apposta nei conti di HiGHS «3
+   classi al giorno» in «4»: con la scelta, il test dà l'allarme.)
+4. ogni orario scelto lo fa giudicare ai due metodi: `esatto.accetta` e `cpsat.accetta` fissano le incognite
+   dell'orario (le x e le b) ai suoi valori e chiedono al risolutore se il resto si può completare. Devono dire come
+   la verifica;
+5. con le ore buche come preferenza, per gli orari giusti i tre devono contare lo stesso numero di giornate fuori
+   dalla preferenza.
+
+**Gli allarmi**: un disaccordo, oppure una regola per cui non si è trovato nemmeno un orario che viola solo lei
+(non è stata messa alla prova). L'esecuzione risulta fallita.
+
+**Nella pagina** sono dieci test come gli altri, senza una sezione a parte (richiesta di Alb): «un orario giusto è
+accettato», «rifiutato chi viola …» per ognuna delle otto regole, «stesso conto della preferenza». Un test è
+«superato» se ogni metodo è d'accordo con la verifica su tutti i suoi orari (e, per una regola, se c'è almeno un
+orario che viola solo lei).
+
+**Il risultato** (dentro `risultati.json`, alla voce `regole`): `{"metodi", "scuole", "orari", "giusti": {"orari", per metodo: accettati},
+"regole": [{"regola", "orari", "solo", per metodo: rifiutati}, ...], "preferenza": {"orari", per metodo: stesso
+conto}, "diversi": [i disaccordi, in parole]}`.
+
+Misurato qui con il solo HiGHS: 10 scuole, 573 orari scelti (70 giusti; per regola da 22 a 134 che la violano, di
+cui da 8 a 60 solo quella), nessun disaccordo; circa 6 minuti. CP-SAT vero lo prova GitHub.
 

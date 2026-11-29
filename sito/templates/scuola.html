@@ -24,6 +24,26 @@
 <div id="sezione"></div>
 <datalist id="tipi"></datalist>
 <datalist id="classi"></datalist>
+
+<h2>Gli orari fatti</h2>
+{% if prove %}
+<p class="nota">Ogni «Fai l'orario» è una prova: resta qui con il suo esito, e si riapre per vedere l'orario e la sua verifica.</p>
+<div class="scorre"><table class="dati" id="prove">
+  <thead><tr><th class="num">Prova</th><th>Avviata</th><th>Esito</th><th class="num">Primo orario</th><th></th></tr></thead>
+  <tbody>{% for p in prove %}{% set i, t = p.info, p.stato %}
+    <tr>
+      <td class="num"><a href="{{ url_for('prova', n=i.numero) }}">{{ i.numero }}</a></td>
+      <td class="nota">{{ i.inizio|data }}</td>
+      <td><span class="esito esito-{{ (t.esito or 'in corso')|replace(' ', '-') }}">{{ t.esito or 'in corso' }}</span>
+        {% if t.verifica and not t.verifica.ok %}<span class="nota male">non valido</span>{% endif %}
+        {% if t.costo is defined %}<span class="nota">{{ 'tutte le preferenze rispettate' if not t.costo else '%d giornate fuori dalla preferenza sulle ore buche'|format(t.costo) }}</span>{% endif %}</td>
+      <td class="num">{{ ('%.1f s'|format(t.secondi))|replace('.', ',') if t.secondi is defined and t.secondi is not none }}</td>
+      <td>{% if not t.gira %}<form method="post" action="{{ url_for('elimina', n=i.numero) }}" class="elimina-prova">
+        <button class="secondario piccolo">Elimina</button></form>{% endif %}</td>
+    </tr>{% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="nota">Nessuno ancora: con «Fai l'orario» il programma cerca l'orario di questa scuola e lo mostra mentre lo trova.</p>{% endif %}
 {% endblock %}
 {% block script %}
 <script>
@@ -290,6 +310,10 @@ document.getElementById('orario').addEventListener('submit', async e => {
 });
 // se si lascia la pagina con modifiche non salvate, il browser chiede conferma
 window.addEventListener('beforeunload', e => { if (daSalvare) e.preventDefault(); });
+
+// prima di eliminare una prova si chiede conferma
+for (const f of document.querySelectorAll('form.elimina-prova'))
+  f.addEventListener('submit', e => { if (!confirm('Eliminare questa prova?')) e.preventDefault(); });
 
 mostraProblemi({{ problemi|tojson }});
 disegna();
