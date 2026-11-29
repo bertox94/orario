@@ -654,6 +654,10 @@ scelgono la sezione, una alla volta (si parte da «Docenti»):
 - **Materie**: nome e tipo di aula. **Aule**: nome e tipo. Il tipo è un campo libero che suggerisce i tipi già
   scritti e i tre soliti (normale, laboratorio, palestra).
 - **Settimana**: i giorni e le ore, con i nomi separati da virgole, e le prime ore con lezione.
+- **Regole** (29 novembre 2026, richiesta di Alb): le regole che l'orario di questa scuola deve rispettare, scritte
+  in parole con i suoi numeri, in due elenchi: le **regole fisse** e le **preferenze**. Sotto, la scelta di come vale
+  la regola sulle ore buche dei docenti (una preferenza / una regola fissa): cambiandola, la regola passa da un
+  elenco all'altro. Qui non si modifica altro.
 
 Ogni sezione ha «Aggiungi…» in fondo e «Togli» su ogni riga. Cambiare il nome di un docente o di una materia lo
 cambia anche nelle lezioni; togliere un docente o una materia che ha lezioni toglie anche quelle, dopo una conferma.
@@ -748,7 +752,7 @@ sospende le esecuzioni a orario dopo 60 giorni senza attività nel repository: b
 
 Dal 29 novembre 2026 (richiesta di Alb) la regola sulle ore buche dei docenti (la seconda parte della regola 6:
 nessuna fino a 3 ore di lezione nel giorno, una possibile con 4, una obbligatoria con 5) può valere in due modi. Lo
-dice la scuola (`ore_buche` nel file del caso e nella scuola; nella pagina dei dati, sezione «Settimana»); se non lo
+dice la scuola (`ore_buche` nel file del caso e nella scuola; nella pagina dei dati, sezione «Regole»); se non lo
 dice, è una preferenza. I casi casuali sono quindi tutti a preferenza.
 
 - **Obbligo**: come prima. Un orario che non la rispetta non vale.
@@ -802,7 +806,8 @@ finiti. HiGHS intanto continua per conto suo, come prima.
 - *Elenco delle prove*: accanto a «trovato», le giornate fuori regola.
 - *Test notturni*: accanto a «trovato» e a ogni metodo il costo, con ★ se è il minimo; in alto, in quanti casi ha
   l'orario migliore l'uno, l'altro, o sono pari. Il costo non entra nei cambiamenti: cambia da una volta all'altra.
-- *Pagina dei dati di una scuola*, sezione «Settimana»: «Ore buche dei docenti: una preferenza / un obbligo».
+- *Pagina dei dati di una scuola*, sezione «Regole»: l'elenco delle regole fisse e delle preferenze, e la scelta
+  «La regola sulle ore buche dei docenti è: una preferenza / una regola fissa».
 
 **Sui tempi.** HiGHS, a migliorare, è lento: su un caso da 8 classi dopo 30 secondi restano 25 giornate fuori
 regola su 104. Quanto fa CP-SAT lo misurano i test notturni su GitHub (qui non si può eseguire).

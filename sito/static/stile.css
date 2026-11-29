@@ -127,6 +127,9 @@ table.campi input[type=number] { width: 5em; }
 table.campi td.num { text-align: right; font-variant-numeric: tabular-nums; padding-right: 14px; }
 .avviso { color: var(--avviso); }
 ul.problemi { margin: 8px 0 0; padding-left: 20px; }
+/* la sezione «Regole» della scuola: un elenco da leggere */
+ul.regole { margin: 6px 0 18px; padding-left: 22px; max-width: 86ch; }
+ul.regole li { margin: 5px 0; }
 #stato-salvataggio { color: var(--tenue); font-size: 13px; }
 
 /* nella pagina della prova: i due metodi, uno per riga, sotto l'esito */

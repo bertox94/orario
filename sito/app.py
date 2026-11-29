@@ -9,7 +9,13 @@ import os
 
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, url_for
 
+from orario import scuola as _regole
 from orario.scuola import LEZIONI_AL_GIORNO, MAX_CLASSI
+
+# i numeri delle regole, per la sezione «Regole» della pagina di una scuola
+REGOLE = {'ore_di_seguito': _regole.ORE_DI_SEGUITO, 'classi_al_giorno': _regole.CLASSI_AL_GIORNO,
+          'buche_al_giorno': _regole.BUCHE_AL_GIORNO, 'ore_per_una_buca': _regole.ORE_PER_UNA_BUCA,
+          'lezioni_al_giorno': _regole.LEZIONI_AL_GIORNO, 'tetto_buche': _regole.TETTO_BUCHE}
 
 from . import notturni, programma, prove, scuole
 
@@ -118,7 +124,7 @@ def crea_app():
         if not s:
             abort(404)
         return render_template('scuola.html', s=s, problemi=scuole.problemi(s['dati']), in_corso=prove.in_corso(),
-                               lezioni_al_giorno=LEZIONI_AL_GIORNO)
+                               lezioni_al_giorno=LEZIONI_AL_GIORNO, regole=REGOLE)
 
     @app.route('/scuola/<int:n>/salva', methods=['POST'])
     def salva_scuola(n):

@@ -18,6 +18,7 @@
   <button class="secondario scelta" data-sezione="materie">Materie</button>
   <button class="secondario scelta" data-sezione="aule">Aule</button>
   <button class="secondario scelta" data-sezione="settimana">Settimana</button>
+  <button class="secondario scelta" data-sezione="regole">Regole</button>
 </div>
 <p class="nota" id="spiegazione"></p>
 <div id="sezione"></div>
@@ -36,6 +37,7 @@ let sezione = 'docenti';     // la sezione che si vede
 let classeScelta = null;     // nelle lezioni: la classe di cui si vedono le lezioni ('' = tutte)
 let daSalvare = false;       // ci sono modifiche non ancora salvate
 const LEZIONI_AL_GIORNO = {{ lezioni_al_giorno }};   // le ore di lezione che un docente puo' fare in un giorno
+const REGOLE = {{ regole|tojson }};                  // i numeri delle regole (orario/scuola.py), per la sezione «Regole»
 const URL_SALVA = '{{ url_for('salva_scuola', n=s.numero) }}';
 const box = document.getElementById('sezione');
 
@@ -111,14 +113,37 @@ const SEZIONI = {
       `<tr><td>${campo(i, 0, nome)}</td><td>${campo(i, 1, tipo, 'list="tipi"')}</td><td>${togli(i)}</td></tr>`), 'Aggiungi un\'aula'),
   },
   settimana: {
-    spiegazione: 'I giorni e le ore della settimana, con i nomi separati da virgole; quante prime ore di ogni giorno hanno sempre lezione in tutte le classi; e come vale la regola sulle ore buche dei docenti.',
+    spiegazione: 'I giorni e le ore della settimana, con i nomi separati da virgole; e quante prime ore di ogni giorno hanno sempre lezione in tutte le classi.',
     disegna: () => '<div class="modulo">' +
       `<label>Giorni <input id="giorni" size="34" value="${esc(dati.giorni.join(', '))}"></label>` +
       `<label>Ore <input id="ore" size="34" value="${esc(dati.ore.join(', '))}"></label>` +
-      `<label>Prime ore con lezione <input id="obbligatorie" type="number" min="0" value="${dati.obbligatorie}"></label>` +
-      `<label>Ore buche dei docenti <select id="ore_buche"><option value="preferenza">una preferenza</option>` +
-      `<option value="obbligo" ${dati.ore_buche === 'obbligo' ? 'selected' : ''}>un obbligo</option></select></label></div>` +
-      '<p class="nota">La regola sulle ore buche (nessuna fino a 3 ore di lezione nel giorno, una possibile con 4, una obbligatoria con 5) come preferenza si può non rispettare: il programma cerca l\'orario con meno giornate fuori regola, e resta tassativo solo che in un giorno non siano più di 2. Come obbligo, un orario che non la rispetta non vale.</p>',
+      `<label>Prime ore con lezione <input id="obbligatorie" type="number" min="0" value="${dati.obbligatorie}"></label></div>`,
+  },
+  regole: {
+    spiegazione: 'Le regole che l\'orario di questa scuola deve rispettare. Quelle fisse valgono sempre: un orario che ne viola una non viene dato. Le preferenze si possono non rispettare: il programma cerca l\'orario che le viola meno volte, e dice quante.',
+    disegna() {
+      const R = REGOLE, obbligo = dati.ore_buche === 'obbligo';
+      const buche = `Ore buche dei docenti (ore senza lezione tra la prima e l'ultima lezione del giorno): nessuna fino a ${R.ore_per_una_buca - 1} ore di lezione nel giorno, al massimo ${R.buche_al_giorno} da ${R.ore_per_una_buca} ore, ` +
+        `e con ${R.lezioni_al_giorno} ore la pausa è obbligatoria.`;
+      const fisse = [
+        'Ogni lezione fa esattamente le sue ore la settimana, nella sua classe.',
+        'Un docente è in una sola classe per volta.',
+        'Un docente insegna solo quando è a scuola: non prima della sua entrata, non dopo la sua uscita, non nel suo giorno libero. Ogni docente ha un giorno libero.',
+        `In una classe, in un giorno, un docente fa al massimo ${R.ore_di_seguito} ore, e le fa di seguito.`,
+        `In un giorno un docente insegna in al massimo ${R.classi_al_giorno} classi.`,
+        `In un giorno un docente fa al massimo ${R.lezioni_al_giorno} ore di lezione.`,
+        obbligo ? buche : `Un docente non ha mai più di ${R.tetto_buche} ore buche in un giorno.`,
+        `In ogni classe le prime ${dati.obbligatorie} ore di ogni giorno hanno lezione, e dopo un'ora buca la classe quel giorno non ha più lezione.`,
+        'Ogni lezione si fa in un\'aula del tipo che la sua materia chiede, e in un\'aula c\'è una classe per volta.'];
+      const elenco = righe => '<ul class="regole">' + righe.map(r => `<li>${esc(r)}</li>`).join('') + '</ul>';
+      return "<h2>Regole fisse</h2>" + elenco(fisse) +
+        "<h2>Preferenze</h2>" +
+        (obbligo ? '<p class="nota">Nessuna: la regola sulle ore buche dei docenti è tra quelle fisse.</p>'
+                 : elenco([buche]) + '<p class="nota">Ogni giornata di un docente che non la rispetta conta 1: l\'orario migliore è quello con meno giornate così. La pagina della prova dice quante sono e quali.</p>') +
+        '<div class="modulo"><label>La regola sulle ore buche dei docenti è <select id="ore_buche"><option value="preferenza">una preferenza</option>' +
+        `<option value="obbligo" ${obbligo ? 'selected' : ''}>una regola fissa</option></select></label></div>` +
+        '<p class="nota">Come regola fissa è più difficile: in alcune scuole un orario che la rispetta sempre non c\'è, o non si trova in tempo.</p>';
+    },
   },
 };
 
@@ -169,6 +194,8 @@ box.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'filtro') { classeScelta = t.value; return disegna(); }
   if (sezione === 'settimana') return settimanaCambiata();
+  // nelle regole si sceglie solo come vale quella sulle ore buche: l'elenco si ridisegna
+  if (sezione === 'regole') { dati.ore_buche = t.value; modificato(); return disegna(); }
   if (t.dataset.i === undefined) return;
   const riga = SEZIONI[sezione].righe()[Number(t.dataset.i)], c = Number(t.dataset.c);
   const numero = t.type === 'number' || (sezione === 'docenti' && (c === 1 || c === 2));
@@ -188,7 +215,6 @@ function settimanaCambiata() {
   dati.giorni = nomi('giorni');
   dati.ore = nomi('ore');
   dati.obbligatorie = Math.max(0, Math.min(Math.round(Number(document.getElementById('obbligatorie').value)) || 0, dati.ore.length));
-  dati.ore_buche = document.getElementById('ore_buche').value;
   for (const d of dati.docenti) {
     // chi usciva alla fine esce ancora alla fine; entrata e uscita restano dentro la giornata
     if (d[2] === orePrima || d[2] > dati.ore.length) d[2] = dati.ore.length;
