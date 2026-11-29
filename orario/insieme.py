@@ -12,12 +12,17 @@ Che cosa esce (lo «stato dei metodi», che finisce nello stato scritto da __mai
      "orario", "aule", "verifica": del migliore orario trovato (il primo, se le ore buche sono un obbligo),
      "costo", "giornate", "ottimo": con le ore buche come preferenza (scuola.py): quante giornate di docente non
          rispettano la regola, su quante, e se e' dimostrato che meno di cosi' non si puo',
-     "metodi": {nome: {"esito", "secondi", "verificato", "costo", "ottimo"}, ...}}
+     "metodi": {nome: {"esito", "secondi", "verificato", "costo", "ottimo", "partito_da"}, ...}}
 Un metodo puo' anche risultare «non installato» (manca OR-Tools: si va avanti con l'altro) o «errore».
 «Contraddizione»: uno ha trovato un orario valido e l'altro dice che non esiste. Uno dei due sbaglia: e' un allarme.
 
 Con le ore buche come preferenza un metodo puo' mandare un orario prima di aver finito (il primo che trova, e poi
 quelli migliori): l'orario si vede subito, mentre i metodi continuano a migliorarlo fino alla fine del tempo.
+
+La staffetta (29 novembre 2026, richiesta di Alb). Con la preferenza, il primo orario di HiGHS che ha ancora giornate
+fuori regola si passa a CP-SAT: se CP-SAT non ne ha ancora uno suo, riparte da quello (cpsat.py) e lo migliora; nei
+suoi dati c'e' allora "partito_da": "highs". Misurato su GitHub: HiGHS trova quasi sempre un primo orario, CP-SAT in
+94 casi su 480 in 30 secondi nessuno, ma quando ne ha uno lo porta a zero giornate fuori regola piu' spesso.
 """
 import importlib.util
 import multiprocessing
@@ -26,18 +31,22 @@ import signal
 import time
 
 from . import verifica
+from .scuola import PREFERENZA
 
 TROVATO, IMPOSSIBILE, LIMITE_DI_TEMPO, CONTRADDIZIONE = 'trovato', 'impossibile', 'limite di tempo', 'contraddizione'
 # i metodi, nell'ordine in cui si mostrano: il nome breve, come si scrive, il modulo, e il pacchetto che gli serve
 METODI = (('highs', 'HiGHS', 'esatto', 'scipy'), ('cpsat', 'CP-SAT', 'cpsat', 'ortools'))
 
 
-def _lavora(modulo, scuola, tempo, risposte, nome):
+def _lavora(modulo, scuola, tempo, risposte, nome, partenza_da):
     """Dentro il processo di un metodo: cerca l'orario e mette nella coda gli orari che trova strada facendo
-    («intanto») e alla fine la sua risposta («fine»)."""
+    («intanto») e alla fine la sua risposta («fine»). `partenza_da`: per CP-SAT, la coda da cui gli puo' arrivare un
+    orario da cui ripartire; se riparte lo dice («partito»)."""
     try:
+        in_piu = {} if partenza_da is None else {
+            'partenza_da': partenza_da, 'partito': lambda: risposte.put((nome, 'partito', None, None, None, False))}
         esito, orario, aule, _, ottimo = importlib.import_module('orario.' + modulo).risolvi(
-            scuola, tempo, lambda orario, aule: risposte.put((nome, 'intanto', TROVATO, orario, aule, False)))
+            scuola, tempo, lambda orario, aule: risposte.put((nome, 'intanto', TROVATO, orario, aule, False)), **in_piu)
         risposte.put((nome, 'fine', esito, orario, aule, ottimo))
     except Exception as e:   # un metodo che si rompe non deve fermare l'altro
         risposte.put((nome, 'fine', 'errore: %s' % e, None, None, False))
@@ -50,14 +59,17 @@ def risolvi(scuola, tempo=300, a_ogni_passo=None):
     partenza = time.time()
     stato = {'esito': 'in corso', 'secondi': 0, 'metodi': {}}
     risposte, processi = multiprocessing.Queue(), {}
+    # la staffetta: la coda per passare a CP-SAT il primo orario di HiGHS (solo con le ore buche come preferenza)
+    staffetta = multiprocessing.Queue() if scuola['ore_buche'] == PREFERENZA else None
     # 1. un processo per ogni metodo installato
     for nome, _, modulo, pacchetto in METODI:
         if importlib.util.find_spec(pacchetto) is None:
             stato['metodi'][nome] = {'esito': 'non installato', 'secondi': 0}
             continue
         stato['metodi'][nome] = {'esito': 'in corso', 'secondi': 0}
-        processi[nome] = multiprocessing.Process(target=_lavora, args=(modulo, scuola, tempo, risposte, nome),
-                                                 daemon=True)
+        processi[nome] = multiprocessing.Process(
+            target=_lavora, args=(modulo, scuola, tempo, risposte, nome, staffetta if nome == 'cpsat' else None),
+            daemon=True)
         processi[nome].start()
 
     # se chi ci ha lanciato ci ferma (il sito, con «Ferma»), si fermano anche i processi dei metodi
@@ -87,6 +99,8 @@ def risolvi(scuola, tempo=300, a_ogni_passo=None):
         if tipo == 'fine':
             attesi.discard(nome)
             suo.update(esito=esito, secondi=adesso)
+        if tipo == 'partito':
+            suo['partito_da'] = 'highs'
         if orario:
             # ogni orario trovato si ricontrolla, di chiunque sia; con le ore buche come preferenza ha un costo
             controllo = verifica.verifica(scuola, orario, aule)
@@ -103,6 +117,10 @@ def risolvi(scuola, tempo=300, a_ogni_passo=None):
                     stato.update(trovato_a=adesso, trovato_da=nome)
             elif 'orario' not in stato:
                 stato.update(orario=orario, aule=aule, verifica=controllo)   # (un orario non valido: si deve vedere)
+            # la staffetta: il primo orario valido di HiGHS, se ha giornate fuori regola, va a CP-SAT (una volta sola)
+            if nome == 'highs' and staffetta is not None and controllo['ok'] and costo and 'cpsat' in attesi:
+                staffetta.put(orario)
+                staffetta = None
         _tira_le_somme(stato, finito=not attesi, adesso=adesso)
         if a_ogni_passo and attesi:
             a_ogni_passo(stato)

@@ -783,6 +783,15 @@ valido che costa meno tra quelli arrivati; `secondi` e `risolto_da` sono del pri
 continuano fino alla loro risposta o al loro tempo: un caso che non arriva a costo zero, e di cui nessuno dimostra il
 minimo, usa tutto il tempo.
 
+**La staffetta** (29 novembre 2026, richiesta di Alb). I test su GitHub (480 casi, 30 secondi) hanno mostrato che i
+due metodi sono bravi in cose diverse: HiGHS trova quasi sempre un primo orario (328 casi; CP-SAT 234, e in 94 nessuno
+in 30 secondi), ma se non arriva a zero resta lontano (in media 38 giornate fuori regola); CP-SAT, quando un orario
+ce l'ha, lo migliora meglio. Per questo il primo orario di HiGHS, se ha ancora giornate fuori regola, si passa a
+CP-SAT: se CP-SAT non ne ha ancora uno suo, si ferma e riparte da quello (come «suggerimento»: `AddHint`), nel tempo
+che gli resta. Se ne ha gia' uno suo, continua con il suo. Nei dati del metodo c'è allora `"partito_da": "highs"`;
+la pagina della prova lo dice nella riga di CP-SAT, e il riepilogo dei test notturni conta questi casi e come sono
+finiti. HiGHS intanto continua per conto suo, come prima.
+
 **Nel sito.**
 - *Pagina della prova*: sotto l'esito una frase («8 giornate di docente su 40 non rispettano la regola sulle ore
   buche», e se è dimostrato il minimo, se i metodi stanno ancora cercando, o se il tempo è finito); nella riga di

@@ -118,7 +118,7 @@ function mostraMetodi(s) {
     `<tr><th>${esc(NOMI_METODI[nome] || nome)}</th><td>${etichetta(m.esito)}${m.verificato === false ? '<span class="male">non valido</span>' : ''}</td>` +
     `<td class="nota">${m.costo === undefined ? '' : m.costo === 0 ? 'nessuna giornata fuori regola' : numero(m.costo) + ' giornate fuori regola' + (m.ottimo ? ' (il minimo)' : '')}</td>` +
     `<td class="num">${['in corso', 'non installato'].includes(m.esito) ? '' : m.secondi.toFixed(1).replace('.', ',') + ' s'}</td>` +
-    `<td class="nota">${s.risolto_da === nome ? 'ha risposto per primo' : ''}</td></tr>`).join('') + '</tbody>';
+    `<td class="nota">${[s.risolto_da === nome ? 'ha risposto per primo' : '', m.partito_da ? 'ripartito dall\'orario di ' + (NOMI_METODI[m.partito_da] || m.partito_da) : ''].filter(Boolean).join('; ')}</td></tr>`).join('') + '</tbody>';
 }
 
 // l'orario trovato, ricontrollato regola per regola (orario/verifica.py)

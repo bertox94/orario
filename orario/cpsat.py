@@ -22,6 +22,7 @@ Le incognite, tutte si'/no:
 """
 import itertools
 import os
+import threading
 import time
 
 from ortools.sat.python import cp_model
@@ -176,26 +177,32 @@ def modello(scuola, cp=cp_model):
 
 class _A_ogni_orario(cp_model.CpSolverSolutionCallback):
     """Quello che CP-SAT chiama ogni volta che trova un orario (con la preferenza: ogni volta che ne trova uno
-    migliore). Lo passa avanti, ma non piu' di una volta ogni due secondi dopo il primo."""
+    migliore). Lo passa avanti, ma non piu' di una volta ogni due secondi dopo il primo. `trovati` conta gli orari."""
 
     def __init__(self, passa):
         cp_model.CpSolverSolutionCallback.__init__(self)
-        self.passa, self.ultima = passa, 0
+        self.passa, self.ultima, self.trovati = passa, 0, 0
 
     def on_solution_callback(self):
-        if time.time() - self.ultima >= 2:
+        self.trovati += 1
+        if self.passa and time.time() - self.ultima >= 2:
             self.ultima = time.time()
             self.passa(self.Value)
 
 
-def risolvi(scuola, tempo=300, intanto=None, fili=None):
+def risolvi(scuola, tempo=300, intanto=None, fili=None, partenza_da=None, partito=None):
     """Come esatto.risolvi: ritorna (esito, orario, aule, secondi, ottimo), e chiama `intanto(orario, aule)` con gli
     orari che trova strada facendo, quando le ore buche sono una preferenza. `fili`: quanti processori usa (se non e'
-    detto: fino a quattro, lasciandone uno libero per l'altro metodo, che gira insieme a questo)."""
+    detto: fino a quattro, lasciandone uno libero per l'altro metodo, che gira insieme a questo).
+
+    L'orario di partenza (solo con la preferenza). `partenza_da` e' una coda da cui puo' arrivare, a ricerca gia'
+    cominciata, un orario valido trovato da qualcun altro (insieme.py ci mette il primo di HiGHS). Se quando arriva
+    CP-SAT non ha ancora un orario suo, si ferma e riparte da quello, nel tempo che resta: trovare il primo orario e'
+    dove CP-SAT fa piu' fatica, migliorarne uno e' dove va meglio. `partito()`, se c'e', e' chiamata quando succede."""
     from . import esatto   # (solo per dare le aule all'orario trovato: e' lo stesso passaggio)
     G, O, C = len(scuola['giorni']), len(scuola['ore']), len(scuola['classi'])
     partenza = time.time()
-    m, x, _ = modello(scuola)
+    m, x, buche = modello(scuola)
     voci_della_classe = [[v for v in range(len(scuola['voci'])) if scuola['voci'][v][0] == k] for k in range(C)]
     conti = esatto._Conti(scuola)
 
@@ -216,8 +223,36 @@ def risolvi(scuola, tempo=300, intanto=None, fili=None):
     risolutore = cp_model.CpSolver()
     risolutore.parameters.max_time_in_seconds = float(tempo)
     risolutore.parameters.num_search_workers = fili or max(1, min(4, (os.cpu_count() or 2) - 1))
-    if intanto and scuola['ore_buche'] == PREFERENZA:
-        stato = risolutore.Solve(m, _A_ogni_orario(passa))
+    if scuola['ore_buche'] == PREFERENZA:
+        a_ogni_orario = _A_ogni_orario(passa if intanto else None)
+        arrivato, fermato = [], []   # l'orario di partenza, se arriva in tempo; e «la prima ricerca e' finita»
+
+        def ascolta():
+            # (in un filo a parte: aspetta l'orario di partenza; se CP-SAT non ne ha ancora uno suo, lo ferma)
+            orario = partenza_da.get()
+            if orario and not a_ogni_orario.trovati:
+                arrivato.append(orario)
+                while not fermato:   # (finche' la ricerca non si e' fermata davvero: potrebbe non essere ancora partita)
+                    try:
+                        risolutore.StopSearch()
+                    except Exception:
+                        pass
+                    time.sleep(0.2)
+        if partenza_da is not None:
+            threading.Thread(target=ascolta, daemon=True).start()
+        stato = risolutore.Solve(m, a_ogni_orario)
+        fermato.append(True)
+        resta = tempo - (time.time() - partenza)
+        if arrivato and stato not in (cp_model.OPTIMAL, cp_model.FEASIBLE, cp_model.INFEASIBLE) and resta > 0:
+            # da capo, con l'orario arrivato come suggerimento: le x e le b; le altre incognite ne discendono
+            for (v, g, h), incognita in x.items():
+                m.AddHint(incognita, int(arrivato[0][(g * O + h) * C + scuola['voci'][v][0]] == v))
+            for (k, g, h), incognita in buche.items():
+                m.AddHint(incognita, int(arrivato[0][(g * O + h) * C + k] == BUCA))
+            if partito:
+                partito()
+            risolutore.parameters.max_time_in_seconds = float(resta)
+            stato = risolutore.Solve(m, a_ogni_orario)
     else:
         stato = risolutore.Solve(m)
     secondi = time.time() - partenza

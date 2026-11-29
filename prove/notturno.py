@@ -47,12 +47,13 @@ def esegui(semi, classi, tempo, parti, parte):
                 'risolto_da': stato.get('risolto_da'),
                 'verificato': bool(stato['verifica']['ok']) if 'verifica' in stato else None,
                 'costo': stato.get('costo'), 'giornate': stato.get('giornate'), 'ottimo': stato.get('ottimo'),
-                'metodi': {nome: [m['esito'], m['secondi'], m.get('verificato'), m.get('costo'), m.get('ottimo')]
+                'metodi': {nome: [m['esito'], m['secondi'], m.get('verificato'), m.get('costo'), m.get('ottimo'),
+                                  m.get('partito_da')]
                            for nome, m in stato['metodi'].items()}}
         righe.append(riga)
         print('%3d/%d  seme %2d, %2d classi, %s ritardi | %-15s | %s' % (
             n, len(casi), seme, k, 'con' if r else 'senza', riga['esito'],
-            ' | '.join('%s: %s %.1f s%s' % (NOMI.get(nome, nome), m[0], m[1], '' if m[3] is None else ' costo %d%s' % (m[3], '*' if m[4] else ''))
+            ' | '.join('%s: %s %.1f s%s' % (NOMI.get(nome, nome), m[0], m[1], '' if m[3] is None else ' costo %d%s%s' % (m[3], '*' if m[4] else '', ' (da HiGHS)' if m[5] else ''))
                        for nome, m in riga['metodi'].items())),
             flush=True)
     return righe
@@ -104,6 +105,16 @@ def riepilogo(righe):
                   '| Giornate fuori regola in tutto | %d | %d |' % (sum(h), sum(p)),
                   '| Casi in cui ha l\'orario migliore | %d | %d |' % (sum(1 for a, b in zip(h, p) if a < b), sum(1 for a, b in zip(h, p) if b < a)),
                   '| Casi in cui dimostra il minimo | %d | %d |' % (sum(1 for r in due if r['metodi']['highs'][4]), sum(1 for r in due if r['metodi']['cpsat'][4]))]
+        # la staffetta: i casi in cui CP-SAT e' ripartito dal primo orario di HiGHS (insieme.py)
+        passati = [r for r in con_costo if len(r['metodi'].get('cpsat', [])) > 5 and r['metodi']['cpsat'][5]]
+        if passati:
+            suo = lambda r, n: r['metodi'][n][3] if r['metodi'][n][3] is not None else 10 ** 9
+            t += ['', '**La staffetta.** In %d casi CP-SAT, che non aveva ancora un orario, e\' ripartito dal primo di '
+                  'HiGHS: in %d e\' arrivato a zero giornate fuori regola, in %d ha finito con un orario migliore di '
+                  'quello di HiGHS, in %d peggiore.' % (
+                      len(passati), sum(1 for r in passati if r['metodi']['cpsat'][3] == 0),
+                      sum(1 for r in passati if suo(r, 'cpsat') < suo(r, 'highs')),
+                      sum(1 for r in passati if suo(r, 'cpsat') > suo(r, 'highs')))]
     senza = [r for r in righe if r['esito'] == 'limite di tempo']
     if senza:
         t += ['', '**Senza risposta** (%d): %s.' % (len(senza), '; '.join(nome_caso(r) for r in senza))]
