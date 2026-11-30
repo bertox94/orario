@@ -4,7 +4,7 @@ lo stesso caso. (Sono gli stessi casi del generatore in C che c'era prima: contr
 Sei giorni di sei ore, le prime cinque con lezione. Ogni classe ha da 30 a 36 ore, divise in lezioni da 1 a 6 ore;
 una parte delle lezioni ha anche un codocente, per alcune delle sue ore. I docenti sono tanti da avere in media tra
 10 e 20 ore l'uno, e ogni lezione va al meno carico fra tre presi a caso. Con i ritardi alcuni docenti entrano alla
-seconda, alla terza o alla quarta ora: un caso con i ritardi puo' non avere nessun orario.
+seconda o alla terza ora (fino al 30 novembre 2026 anche alla quarta: cambiato su richiesta di Alb): un caso con i ritardi puo' non avere nessun orario.
 
 Le materie e le aule (dal 26 novembre 2026, richiesta di Alb) si aggiungono SOPRA al caso, con numeri casuali a parte:
 classi, docenti, lezioni e ritardi di ogni seme sono quelli di prima. Ogni docente ha una cattedra, di una o due
@@ -18,13 +18,13 @@ ATTENZIONE: i test rigenerano i casi dai semi. Cambiare qualunque cosa qui (anch
 numeri casuali: una chiamata in piu' o in meno, o spostata) cambia tutti i casi.
 """
 from .nomi import NOMI_DOCENTI
-from .scuola import LEZIONI_AL_GIORNO, MAX_CLASSI, MAX_DOCENTI, QUALUNQUE
+from .scuola import INGRESSO_MASSIMO, LEZIONI_AL_GIORNO, MAX_CLASSI, MAX_DOCENTI, QUALUNQUE
 
 GIORNI, ORE, OBBLIGATORIE = 6, 6, 5
 NOMI_GIORNI = ('Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab')
 ORE_CLASSE_MIN, ORE_CLASSE_MAX = 30, 36    # le ore di una classe in una settimana
 ORE_DOCENTE_MIN, ORE_DOCENTE_MAX = 5, 24   # le ore di un docente in una settimana
-INGRESSO_MAX = 3                           # l'ingresso piu' tardo: la quarta ora
+INGRESSO_MAX = INGRESSO_MASSIMO            # l'ingresso piu' tardo: la terza ora (fino al 30 novembre 2026 la quarta)
 MAX_LEZIONI = 4000
 TENTATIVI = 20000                          # quante volte si riprova prima di dire che il caso non si riesce a generare
 _64 = (1 << 64) - 1                        # i conti sui numeri casuali si fanno su 64 bit
@@ -142,8 +142,8 @@ class _Caso(_Casuale):
         return all(c >= ORE_DOCENTE_MIN for c in self.carico) and in_coppia and da_soli
 
     def ritardi(self):
-        """Le ore di ingresso: quanti docenti entrano tardi (da uno a tutti) e quali; ognuno alla seconda, terza o
-        quarta ora, anticipata finche' le sue ore stanno nelle ore che gli restano nella settimana."""
+        """Le ore di ingresso: quanti docenti entrano tardi (da uno a tutti) e quali; ognuno alla seconda o alla terza
+        ora, anticipata finche' le sue ore stanno nelle ore che gli restano nella settimana."""
         ordine, tardi, ingresso = list(range(self.docenti)), [False] * self.docenti, [0] * self.docenti
         quanti = self.tra(1, self.docenti)
         # i primi `quanti` di un ordine casuale: a ogni posto si scambia con uno a caso tra quelli che restano

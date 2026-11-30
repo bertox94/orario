@@ -96,12 +96,15 @@ const tabella = (intestazioni, righe, aggiungi) => (righe.length ? '<div class="
 // Di ognuna: la spiegazione, le righe che modifica, la riga nuova, e come si disegna.
 const SEZIONI = {
   docenti: {
-    spiegazione: 'Per ogni docente: da che ora è a scuola, dopo che ora esce (valgono per tutti i giorni) e il suo giorno libero. Ogni docente ha un giorno libero: con «uno qualunque» lo sceglie il programma. Le ore sono quelle delle sue lezioni (sezione «Lezioni»); un docente fa al massimo {{ lezioni_al_giorno }} ore di lezione al giorno.',
+    spiegazione: 'Per ogni docente: da che ora è a scuola (al più tardi dalla terza), dopo che ora esce (al più presto dalla penultima; valgono per tutti i giorni) e il suo giorno libero. Ogni docente ha un giorno libero: con «uno qualunque» lo sceglie il programma. Le ore sono quelle delle sue lezioni (sezione «Lezioni»); un docente fa al massimo {{ lezioni_al_giorno }} ore di lezione al giorno.',
     righe: () => dati.docenti,
     nuova: () => ['', 0, dati.ore.length, 'qualunque'],
     disegna() {
-      const entra = dati.ore.map((o, h) => [h, 'dalle ' + o]);
-      const esce = dati.ore.map((o, h) => [h + 1, h + 1 === dati.ore.length ? 'alla fine' : 'dopo le ' + o]);
+      // (un docente entra al piu' tardi alla terza ora: le ore dopo non si possono scegliere)
+      const entra = dati.ore.slice(0, REGOLE.ingresso_massimo + 1).map((o, h) => [h, 'dalle ' + o]);
+      // (un docente esce al piu' presto dalla penultima ora: le uscite prima non si possono scegliere)
+      const esce = dati.ore.map((o, h) => [h + 1, h + 1 === dati.ore.length ? 'alla fine' : 'dopo le ' + o])
+        .filter(([u]) => u >= dati.ore.length - REGOLE.uscita_in_anticipo);
       const libero = [['qualunque', 'uno qualunque'], ...dati.giorni.map(g => [g, g])];
       return tabella(['Docente', 'Entra', 'Esce', 'Giorno libero', 'Ore'], dati.docenti.map(([nome, a, b, g], i) =>
         `<tr><td>${campo(i, 0, nome)}</td><td>${scelta(i, 1, a, entra)}</td><td>${scelta(i, 2, b, esce)}</td>` +

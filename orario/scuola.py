@@ -11,8 +11,10 @@ LE PAROLE
 - aula: ogni lezione si fa in un'aula, del tipo che la sua materia chiede. Tutte le aule della scuola sono contate,
   anche quelle normali.
 - ingresso: l'ora (indice, da 0) da cui un docente e' a scuola; prima non puo' insegnare. Vale per tutti i giorni.
+  Al piu' tardi la terza ora (INGRESSO_MASSIMO): un docente non comincia piu' tardi di cosi'.
 - uscita: l'ora (indice) da cui un docente non e' piu' a scuola: insegna solo nelle ore prima. Vale per tutti i
-  giorni. Chi resta fino alla fine ha come uscita il numero delle ore.
+  giorni. Chi resta fino alla fine ha come uscita il numero delle ore. Al piu' presto la penultima ora
+  (USCITA_IN_ANTICIPO): un docente puo' mancare nelle ultime due ore, non prima.
 - giorno libero: un giorno in cui il docente non insegna. Ogni docente ne ha uno: un giorno preciso, oppure, quando
   non e' specificato, «uno qualunque»: quale sia lo sceglie il programma.
 - ore obbligatorie: le prime ore di ogni giorno, che in ogni classe hanno sempre lezione.
@@ -89,6 +91,8 @@ MAX_GIORNI, MAX_ORE, MAX_CLASSI, MAX_DOCENTI, MAX_VOCI, MAX_NOME = 7, 10, 120, 2
 MAX_MATERIE, MAX_AULE = 60, 300
 # le regole della giornata di un docente: ore di seguito in una classe, classi, ore buche, ore di lezione in tutto
 ORE_DI_SEGUITO, MATERIE_AL_GIORNO, BUCHE_AL_GIORNO, ORE_PER_UNA_BUCA, LEZIONI_AL_GIORNO = 3, 4, 1, 4, 5
+INGRESSO_MASSIMO = 2   # l'ingresso piu' tardo che un docente puo' avere: la terza ora (indice 2)
+USCITA_IN_ANTICIPO = 2   # l'uscita piu' presto: dalla penultima ora (puo' non esserci nelle ultime due ore)
 TETTO_BUCHE = 2   # quando le ore buche sono una preferenza: quante al massimo in un giorno, in ogni caso
 PREFERENZA, OBBLIGO = 'preferenza', 'obbligo'   # i due modi in cui puo' valere una regola che la scuola puo' allentare
 # le regole che una scuola puo' avere come preferenza: la voce della scuola che lo dice
@@ -286,11 +290,17 @@ def leggi_testo(testo, nome='il caso'):
     for t, docente in enumerate(docenti):
         if not 0 <= ingresso[t] < len(ore):
             raise ValueError('%s: l\'ingresso di %s non è un\'ora della giornata' % (nome, docente))
+        if ingresso[t] > INGRESSO_MASSIMO:
+            raise ValueError('%s: %s entra alla %dª ora: un docente entra al più tardi alla %dª'
+                             % (nome, docente, ingresso[t] + 1, INGRESSO_MASSIMO + 1))
         # l'uscita: dopo l'ingresso, e al piu' la fine della giornata
         if uscita[t] is None:
             uscita[t] = len(ore)
         if not ingresso[t] < uscita[t] <= len(ore):
             raise ValueError('%s: l\'uscita di %s deve venire dopo il suo ingresso' % (nome, docente))
+        if uscita[t] < len(ore) - USCITA_IN_ANTICIPO:
+            raise ValueError('%s: %s esce prima della penultima ora: un docente esce al più presto dalla penultima'
+                             % (nome, docente))
         # il giorno libero: dal nome al numero
         if libero[t] not in giorni and libero[t] != 'qualunque':
             raise ValueError('%s: il giorno libero di %s («%s») non è un giorno' % (nome, docente, libero[t]))

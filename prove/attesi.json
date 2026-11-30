@@ -15,7 +15,7 @@
   "verificato": true
  },
  "seme 0, 5 classi, con ritardi": {
-  "caso": "65fd3797f004",
+  "caso": "1e0f63b15a27",
   "esito": "trovato",
   "verificato": true
  },
@@ -25,7 +25,7 @@
   "verificato": true
  },
  "seme 0, 8 classi, con ritardi": {
-  "caso": "8fa2792b046d",
+  "caso": "6c93a8a1c538",
   "esito": "trovato",
   "verificato": true
  },
@@ -35,7 +35,7 @@
   "verificato": true
  },
  "seme 0, 12 classi, con ritardi": {
-  "caso": "a06bd02e3b9b",
+  "caso": "7aeb3b5cf051",
   "esito": "trovato",
   "verificato": true
  },
@@ -45,7 +45,7 @@
   "verificato": true
  },
  "seme 1, 3 classi, con ritardi": {
-  "caso": "1a0807939e62",
+  "caso": "28743abd5557",
   "esito": "trovato",
   "verificato": true
  },
@@ -55,7 +55,7 @@
   "verificato": true
  },
  "seme 1, 5 classi, con ritardi": {
-  "caso": "b675efd14bf3",
+  "caso": "13385317b7a3",
   "esito": "trovato",
   "verificato": true
  },
@@ -65,7 +65,7 @@
   "verificato": true
  },
  "seme 1, 8 classi, con ritardi": {
-  "caso": "6d99f6776126",
+  "caso": "f1b28062dafe",
   "esito": "trovato",
   "verificato": true
  },
@@ -75,7 +75,7 @@
   "verificato": true
  },
  "seme 1, 12 classi, con ritardi": {
-  "caso": "cdc9f5d2ff2d",
+  "caso": "a875faf8cacc",
   "esito": "trovato",
   "verificato": true
  },
@@ -85,7 +85,7 @@
   "verificato": true
  },
  "seme 2, 3 classi, con ritardi": {
-  "caso": "16fd00d4012a",
+  "caso": "0b609af24902",
   "esito": "trovato",
   "verificato": true
  },
@@ -95,7 +95,7 @@
   "verificato": true
  },
  "seme 2, 5 classi, con ritardi": {
-  "caso": "a04c57256c56",
+  "caso": "3d14295e9c00",
   "esito": "trovato",
   "verificato": true
  },
@@ -105,7 +105,7 @@
   "verificato": true
  },
  "seme 2, 8 classi, con ritardi": {
-  "caso": "4b27e3399cb0",
+  "caso": "709682d9851e",
   "esito": "trovato",
   "verificato": true
  },
@@ -115,7 +115,7 @@
   "verificato": true
  },
  "seme 2, 12 classi, con ritardi": {
-  "caso": "4ceb0b70fac2",
+  "caso": "66a32cbde954",
   "esito": "trovato",
   "verificato": true
  },
@@ -125,7 +125,7 @@
   "verificato": true
  },
  "seme 3, 3 classi, con ritardi": {
-  "caso": "028175626228",
+  "caso": "5e4fc7e0377c",
   "esito": "trovato",
   "verificato": true
  },
@@ -135,7 +135,7 @@
   "verificato": true
  },
  "seme 3, 5 classi, con ritardi": {
-  "caso": "025aad1e0e08",
+  "caso": "9d522704e629",
   "esito": "trovato",
   "verificato": true
  },
@@ -145,7 +145,7 @@
   "verificato": true
  },
  "seme 3, 8 classi, con ritardi": {
-  "caso": "5e5e9fb4b8d6",
+  "caso": "7f9a023866ed",
   "esito": "trovato",
   "verificato": true
  },
@@ -155,7 +155,7 @@
   "verificato": true
  },
  "seme 3, 12 classi, con ritardi": {
-  "caso": "6e3ff98568c1",
+  "caso": "a8f164a1f874",
   "esito": "trovato",
   "verificato": true
  },
@@ -165,7 +165,7 @@
   "verificato": true
  },
  "seme 4, 3 classi, con ritardi": {
-  "caso": "6aa9c8160e46",
+  "caso": "286b678b625c",
   "esito": "trovato",
   "verificato": true
  },
@@ -175,7 +175,7 @@
   "verificato": true
  },
  "seme 4, 5 classi, con ritardi": {
-  "caso": "072a329e16f2",
+  "caso": "b537c933db4a",
   "esito": "trovato",
   "verificato": true
  },
@@ -185,7 +185,7 @@
   "verificato": true
  },
  "seme 4, 8 classi, con ritardi": {
-  "caso": "3961aeacebb6",
+  "caso": "f74f897a4cd7",
   "esito": "trovato",
   "verificato": true
  },
@@ -195,7 +195,7 @@
   "verificato": true
  },
  "seme 4, 12 classi, con ritardi": {
-  "caso": "8148be63f872",
+  "caso": "d46c5be76b46",
   "esito": "trovato",
   "verificato": true
  },
@@ -215,7 +215,7 @@
   "verificato": true
  },
  "seme 5, 5 classi, con ritardi": {
-  "caso": "0b2ed9d4b54b",
+  "caso": "9ef371053410",
   "esito": "trovato",
   "verificato": true
  },
@@ -225,7 +225,7 @@
   "verificato": true
  },
  "seme 5, 8 classi, con ritardi": {
-  "caso": "505e2ad2b171",
+  "caso": "03f95199a8a0",
   "esito": "trovato",
   "verificato": true
  },
@@ -235,27 +235,27 @@
   "verificato": true
  },
  "seme 5, 12 classi, con ritardi": {
-  "caso": "91a07afc72f3",
+  "caso": "97d728a95a40",
   "esito": "trovato",
   "verificato": true
  },
  "seme 10, 3 classi, con ritardi": {
-  "caso": "ce124742fb59",
+  "caso": "0279a3041034",
   "esito": "trovato",
   "verificato": true
  },
  "seme 37, 3 classi, con ritardi": {
-  "caso": "81e0c3237b76",
+  "caso": "0d12b35ccaa1",
   "esito": "trovato",
   "verificato": true
  },
  "seme 4, 7 classi, con ritardi": {
-  "caso": "a58bac1ed859",
+  "caso": "49cd9e9c0036",
   "esito": "trovato",
   "verificato": true
  },
  "seme 1, 14 classi, con ritardi": {
-  "caso": "7a55668c3e4b",
+  "caso": "1af786cdc7d4",
   "esito": "trovato",
   "verificato": true
  },
@@ -265,7 +265,7 @@
   "verificato": true
  },
  "seme 3, 30 classi, con ritardi": {
-  "caso": "3b6de73b20bf",
+  "caso": "8ee04f57c803",
   "esito": "trovato",
   "verificato": true
  }

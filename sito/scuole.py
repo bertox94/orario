@@ -108,6 +108,12 @@ def problemi(dati):
     for nome, entra, esce, libero in dati['docenti']:
         if not 0 <= entra < esce <= len(ore):
             p.append('%s: l\'uscita deve venire dopo l\'entrata.' % (nome or 'Un docente'))
+        if 0 < esce < len(ore) - _scuola.USCITA_IN_ANTICIPO:
+            p.append('%s: esce prima della penultima ora, ma un docente esce al più presto dalla penultima.'
+                     % (nome or 'Un docente'))
+        if entra > _scuola.INGRESSO_MASSIMO:
+            p.append('%s: entra alla %dª ora, ma un docente entra al più tardi alla %dª.'
+                     % (nome or 'Un docente', entra + 1, _scuola.INGRESSO_MASSIMO + 1))
         if libero not in giorni and libero != 'qualunque':
             p.append('%s: il giorno libero «%s» non è un giorno.' % (nome or 'Un docente', libero))
     # le lezioni: classe, materia e docenti che esistono, due docenti diversi, almeno un'ora

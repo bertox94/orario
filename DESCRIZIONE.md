@@ -196,7 +196,7 @@ I docenti prendono i nomi, nell'ordine, da un elenco fisso di personaggi di fant
 
 **I ritardi** (solo se chiesti, dopo il tentativo riuscito). `quanti = tra(1, docenti)`; si prendono i primi
 `quanti` di un ordine casuale (per i da 0: si scambia il posto i con `tra(i, docenti − 1)`). Per ogni docente, in
-ordine di indice, se è tra quelli: `ingresso = tra(1, 3)`, poi si anticipa di un'ora alla volta finché le sue ore
+ordine di indice, se è tra quelli: `ingresso = tra(1, 2)` (la seconda o la terza ora; fino al 30 novembre 2026 `tra(1, 3)`), poi si anticipa di un'ora alla volta finché le sue ore
 stanno in `(6 − ingresso) × 6`. Con i ritardi un caso può non avere nessun orario.
 
 **Che cosa si scrive.** Una riga di commento con seme, classi e ritardi; giorni, ore, obbligatorie; i docenti in
@@ -539,7 +539,7 @@ Il sito li legge da lì e li tiene in memoria due minuti. Se GitHub non si raggi
 | Laboratori e palestre dei casi casuali | uno ogni 24 ore di lezione la settimana che li chiedono |
 | Ore buche di un docente in un giorno | fino a 3 ore di lezione nessuna; con 4, nessuna o una; con 5, esattamente una |
 | Ore di lezione di un docente in un giorno | al massimo 5 |
-| Casi casuali | 6 giorni × 6 ore, 5 obbligatorie; 30–36 ore per classe; lezioni da 1 a 6 ore; 5–24 ore per docente; ingresso al più alla quarta ora |
+| Casi casuali | 6 giorni × 6 ore, 5 obbligatorie; 30–36 ore per classe; lezioni da 1 a 6 ore; 5–24 ore per docente; ingresso al più alla terza ora |
 | Tentativi del generatore | 20.000 |
 | Classi di un caso casuale | in pratica fino a circa 70; da 84 in su mai |
 | Tempo di una prova | 300 secondi (o quelli della variabile `SITO_TEMPO`) |
@@ -930,6 +930,17 @@ quello che costa meno; CP-SAT ha un'incognita «pagata» per docente e giorno an
 **La verifica** dà in `preferenze`: `fuori` (il costo), `giornate`, ed `elenco`, una voce per preferenza con la
 regola in parole, quante giornate non la rispettano e le prime 30. La pagina della prova mostra una riga per
 preferenza; nelle regole fisse non compare la regola 5 quando è una preferenza.
+
+**L'entrata al più tardi alla terza ora** (30 novembre 2026, richiesta di Alb). Un docente entra al più tardi alla
+terza ora (`INGRESSO_MASSIMO`, indice 2): un caso con un'entrata più tarda non si legge, nella pagina della scuola
+le entrate dopo la terza ora non si possono scegliere (una scuola salvata prima che ne ha una lo segnala tra i
+problemi), e il generatore non fa più entrare nessuno alla quarta ora. I casi casuali «con ritardi» sono quindi
+cambiati tutti; quelli senza ritardi no.
+
+**L'uscita al più presto dalla penultima ora** (stessa data, richiesta di Alb). Un docente può mancare nelle ultime
+due ore della giornata, non prima (`USCITA_IN_ANTICIPO` = 2: con sei ore l'uscita è «dopo le 11», «dopo le 12» o
+«alla fine»). Un caso con un'uscita più presto non si legge, e nella pagina della scuola non si può scegliere. Il
+generatore faceva già così (uscita dopo la quarta o la quinta ora), quindi i casi casuali non cambiano per questo.
 
 **L'ora di entrata come preferenza.** È nata da una misura: dei 147 casi casuali dimostrati impossibili, 144
 diventano possibili togliendo le entrate in ritardo, mentre allentare le altre regole fisse non serve quasi a niente
