@@ -1,6 +1,6 @@
 """Il programma dell'orario (la cartella orario/), come lo usa il sito. Due sole cose: generare un caso, e lanciare la
 ricerca del suo orario in un processo a parte (cosi' il sito resta libero mentre il programma lavora, e lo si puo'
-fermare chiudendo il processo). Le usano sia le prove sia i test notturni."""
+fermare chiudendo il processo). La usano le prove."""
 import os
 import subprocess
 import sys

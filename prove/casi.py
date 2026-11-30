@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""I test notturni fuori dal sito: tanti casi casuali, i due metodi insieme (orario/insieme.py), e un riepilogo.
-Lo lancia ogni notte GitHub (.github/workflows/notturni.yml); si puo' lanciare anche a mano.
+"""I test sui casi casuali: tanti casi casuali, i due metodi insieme (orario/insieme.py), e un riepilogo.
+Lo lancia GitHub (.github/workflows/test.yml); si puo' lanciare anche a mano.
 
-    python3 prove/notturno.py --esce risultati.json
-        fa girare i casi scritti in prove/notturni.json ({"tempo": secondi per caso, "casi": [[seme, classi,
-        ritardi 0 | 1], ...]}: e' il file che la pagina «Test notturni» del sito modifica) e scrive i risultati
-    python3 prove/notturno.py --semi 0-19 --classi 3-14 --tempo 60 --esce risultati.json
+    python3 prove/casi.py --esce risultati.json
+        fa girare i casi scritti in prove/casi.json ({"tempo": secondi per caso, "casi": [[seme, classi,
+        ritardi 0 | 1], ...]}: e' il file che la pagina «Test» del sito modifica) e scrive i risultati
+    python3 prove/casi.py --semi 0-19 --classi 3-14 --tempo 60 --esce risultati.json
         altri casi, scelti a mano: semi x classi x senza e con ritardi
     ... --parti 4 --parte 2
         solo un quarto dei casi (il secondo): per dividere il lavoro tra piu' macchine
-    python3 prove/notturno.py --riepilogo risultati-*.json
+    python3 prove/casi.py --riepilogo risultati-*.json
         mette insieme i risultati e scrive il riepilogo (in Markdown) su stdout; esce con 1 se c'e' un allarme:
         un orario che non passa la verifica, o i due metodi che si contraddicono
 """
@@ -23,7 +23,7 @@ import time
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RADICE)
 
-FILE_DEI_CASI = os.path.join(RADICE, 'prove', 'notturni.json')
+FILE_DEI_CASI = os.path.join(RADICE, 'prove', 'casi.json')
 NOMI = {'highs': 'HiGHS', 'cpsat': 'CP-SAT'}
 CERTI = ('trovato', 'impossibile')
 
@@ -147,10 +147,10 @@ def riepilogo(righe):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='I test notturni fuori dal sito.')
-    ap.add_argument('--semi', default='', help='da-a; senza semi e classi: i casi di prove/notturni.json')
+    ap = argparse.ArgumentParser(description='I test sui casi casuali.')
+    ap.add_argument('--semi', default='', help='da-a; senza semi e classi: i casi di prove/casi.json')
     ap.add_argument('--classi', default='', help='da-a')
-    ap.add_argument('--tempo', default='', help='i secondi per caso; se manca: quelli di prove/notturni.json')
+    ap.add_argument('--tempo', default='', help='i secondi per caso; se manca: quelli di prove/casi.json')
     ap.add_argument('--parti', type=int, default=1)
     ap.add_argument('--parte', type=int, default=1)
     ap.add_argument('--esce', help='il file dove scrivere i risultati (JSON)')

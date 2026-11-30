@@ -1,10 +1,10 @@
-"""Il sito e GitHub: i test notturni li esegue GitHub (.github/workflows/notturni.yml), non questo computer. Qui ci
+"""Il sito e GitHub: i test li esegue GitHub (.github/workflows/test.yml), non questo computer. Qui ci
 sono le tre cose che il sito fa con GitHub:
 
-1. casi(): legge l'elenco dei casi che GitHub esegue, il file prove/notturni.json del ramo main;
+1. casi(): legge l'elenco dei casi che GitHub esegue, il file prove/casi.json del ramo main;
 2. salva(): lo riscrive (un commit in main, fatto con il token di GitHub: vedi token());
 3. risultati(): legge i risultati dell'ultima esecuzione e di quella prima, che GitHub pubblica nel ramo
-   «notturni-risultati» (risultati.json e prima.json);
+   «test-risultati» (risultati.json e prima.json);
 4. esegui(): chiede a GitHub di eseguire i test adesso, senza aspettare la settimana.
 
 Leggere non chiede niente (il repository e' pubblico); per scrivere serve un token. Quello che si legge si tiene in
@@ -24,7 +24,8 @@ REPO = os.environ.get('SITO_REPO') or 'bertox94/orario'
 # (gli indirizzi si possono cambiare per le prove, con un finto GitHub)
 API = os.environ.get('SITO_GITHUB_API') or 'https://api.github.com'
 RAW = os.environ.get('SITO_GITHUB_RAW') or 'https://raw.githubusercontent.com'
-FILE, RAMO, RAMO_RISULTATI = 'prove/notturni.json', 'main', 'notturni-risultati'
+FILE, RAMO, RAMO_RISULTATI = 'prove/casi.json', 'main', 'test-risultati'
+RAMO_DI_PRIMA = 'notturni-risultati'   # dove i risultati si pubblicavano fino al 30 novembre 2026
 TIENI = 120   # per quanti secondi vale quello che si e' letto
 _memoria = {}   # che cosa -> (quando, valore)
 
@@ -90,7 +91,7 @@ def _file_dei_casi():
 
 
 def casi():
-    """I casi dei test notturni: {"tempo": i secondi per caso, "casi": [[seme, classi, ritardi 0 | 1], ...]}."""
+    """I casi dei test: {"tempo": i secondi per caso, "casi": [[seme, classi, ritardi 0 | 1], ...]}."""
     return _ricordato('casi', _file_dei_casi)[0]
 
 
@@ -116,13 +117,14 @@ def salva(cambia, messaggio):
 def risultati():
     """I risultati che GitHub ha pubblicato: (ultima esecuzione, quella prima), ognuna
     {"quando", "commit", "esecuzione", "tempo", "righe": [...], "regole": {...}} o None. Le righe sono quelle di
-    prove/notturno.py, una per caso; «regole» e' il risultato di prove/regole.py."""
+    prove/casi.py, una per caso; «regole» e' il risultato di prove/regole.py."""
     def leggi():
-        trovati = []
-        for nome in ('risultati.json', 'prima.json'):
-            risposta = _chiedi('%s/%s/%s/%s' % (RAW, REPO, RAMO_RISULTATI, nome))
-            trovati.append(json.loads(risposta) if risposta else None)
-        return tuple(trovati)
+        # (finche' GitHub non ha pubblicato niente nel ramo nuovo, valgono i risultati di quello di prima)
+        for ramo in (RAMO_RISULTATI, RAMO_DI_PRIMA):
+            trovati = [_chiedi('%s/%s/%s/%s' % (RAW, REPO, ramo, nome)) for nome in ('risultati.json', 'prima.json')]
+            if trovati[0] is not None:
+                break
+        return tuple(json.loads(risposta) if risposta else None for risposta in trovati)
     return _ricordato('risultati', leggi)
 
 
@@ -131,4 +133,4 @@ def esegui():
     GitHub non accetta (al token serve anche il permesso «Actions»)."""
     if not token():
         raise ValueError('Per avviare i test serve il token di GitHub: su questo computer non c\'è.')
-    _chiedi('%s/repos/%s/actions/workflows/notturni.yml/dispatches' % (API, REPO), 'POST', {'ref': RAMO}, con_token=True)
+    _chiedi('%s/repos/%s/actions/workflows/test.yml/dispatches' % (API, REPO), 'POST', {'ref': RAMO}, con_token=True)

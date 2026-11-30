@@ -16,16 +16,16 @@
 <h2>Su GitHub</h2>
 <div class="riquadro">
   <p id="ultima"></p>
-  <form method="post" action="{{ url_for('esegui_notturni') }}" class="rigo">
+  <form method="post" action="{{ url_for('esegui_test') }}" class="rigo">
     <button {{ 'disabled' if not n.puo_scrivere }} title="GitHub rifà subito i test delle regole e tutti i casi: i risultati arrivano dopo circa 40 minuti">Esegui adesso su GitHub</button>
   </form>
-  <form method="post" action="{{ url_for('impostazioni_notturni') }}" class="rigo">
+  <form method="post" action="{{ url_for('impostazioni_test') }}" class="rigo">
     <label>Ogni caso ha al massimo
       <input type="number" name="secondi" min="1" max="{{ max_secondi }}" step="1" value="{{ n.tempo }}" {{ 'disabled' if not n.puo_scrivere }}> secondi</label>
     <button class="secondario" {{ 'disabled' if not n.puo_scrivere }}>Salva</button>
   </form>
   {% if n.puo_scrivere %}
-  <p class="nota">Ogni cambiamento fatto qui (i casi, il tempo) va subito nel file <code>prove/notturni.json</code> del
+  <p class="nota">Ogni cambiamento fatto qui (i casi, il tempo) va subito nel file <code>prove/casi.json</code> del
     repository: GitHub lo usa dalla prossima esecuzione.</p>
   {% else %}
   <p class="nota">Su questo computer non c'è il token di GitHub: i casi si leggono ma non si cambiano, e l'esecuzione non si avvia. Per farlo da
@@ -37,7 +37,7 @@
 <div id="cambiamenti"></div>
 
 <h2>I test</h2>
-<form method="post" action="{{ url_for('aggiungi_notturni') }}" class="modulo riquadro">
+<form method="post" action="{{ url_for('aggiungi_test') }}" class="modulo riquadro">
   <label>Semi da <input type="number" name="semi_da" min="0" value="0"></label>
   <label>a <input type="number" name="semi_a" min="0" value="9"></label>
   <label>Classi da <input type="number" name="classi_da" min="1" max="{{ max_classi }}" value="3"></label>
@@ -45,7 +45,7 @@
   <label>Ritardi <select name="ritardi"><option value="tutti">senza e con</option><option value="senza">senza</option><option value="con">con</option></select></label>
   <button class="secondario" {{ 'disabled' if not n.puo_scrivere }}>Aggiungi i casi</button>
 </form>
-<form method="post" action="{{ url_for('togli_notturni') }}" id="togli" class="rigo">
+<form method="post" action="{{ url_for('togli_test') }}" id="togli" class="rigo">
   <input type="hidden" name="casi">
   <button class="secondario" disabled>Togli i casi scelti</button>
   <span class="nota" id="conto"></span>
@@ -58,8 +58,8 @@
 {% endblock %}
 {% block script %}
 <script>
-// n e' la situazione (sito/notturni.py): tempo, puo_scrivere, ultima e prima (le due esecuzioni di GitHub), e i casi,
-// ognuno con «ultimo» e «prima»: le sue righe nelle due esecuzioni (quelle di prove/notturno.py), o null.
+// n e' la situazione (sito/test.py): tempo, puo_scrivere, ultima e prima (le due esecuzioni di GitHub), e i casi,
+// ognuno con «ultimo» e «prima»: le sue righe nelle due esecuzioni (quelle di prove/casi.py), o null.
 // Di ogni metodo la riga ha [esito, secondi, verificato, costo, ottimo, partito_da].
 const n = {{ n|tojson }};
 const REPO = 'https://github.com/{{ repo }}';

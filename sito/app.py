@@ -1,8 +1,8 @@
 """Il sito dell'orario: le pagine e i loro indirizzi. Mostra soltanto: i casi e gli orari li fa il programma
 (orario/), che il sito lancia.
 
-Ogni indirizzo qui fa poco: legge quello che arriva dal modulo della pagina, chiama prove.py o notturni.py, e torna a
-una pagina. Quando qualcosa non si puo' fare, prove.py e notturni.py lo dicono con un ValueError: il suo testo diventa
+Ogni indirizzo qui fa poco: legge quello che arriva dal modulo della pagina, chiama prove.py o test.py, e torna a
+una pagina. Quando qualcosa non si puo' fare, prove.py e test.py lo dicono con un ValueError: il suo testo diventa
 il messaggio mostrato in cima alla pagina (flash)."""
 import datetime
 import os
@@ -19,7 +19,7 @@ REGOLE = {'ore_di_seguito': _regole.ORE_DI_SEGUITO, 'materie_al_giorno': _regole
           'ingresso_massimo': _regole.INGRESSO_MASSIMO, 'uscita_in_anticipo': _regole.USCITA_IN_ANTICIPO,
           'peso_massimo': _regole.PESO_MASSIMO}
 
-from . import github, notte, notturni, programma, prove, scuole
+from . import github, notte, programma, prove, scuole, test
 
 MAX_CASI_PER_VOLTA = 2000     # quanti casi si possono aggiungere ai test in una volta
 
@@ -180,11 +180,15 @@ def crea_app():
         scuole.elimina(n)
         return redirect(url_for('pagina_scuole'))
 
-    # ---- i test notturni: li esegue GitHub; qui si cambiano i casi e si leggono i risultati ----
+    # ---- i test: li esegue GitHub; qui si cambiano i casi e si leggono i risultati ----
 
     @app.route('/notturni')
-    def pagina_notturni():
-        return render_template('notturni.html', n=notturni.situazione(), max_secondi=notturni.MAX_SECONDI,
+    def pagina_di_prima():
+        return redirect(url_for('pagina_test'))   # (l'indirizzo di quando si chiamavano «test notturni»)
+
+    @app.route('/test')
+    def pagina_test():
+        return render_template('test.html', n=test.situazione(), max_secondi=test.MAX_SECONDI,
                                max_classi=MAX_CLASSI, repo=github.REPO)
 
     def _su_github(azione):
@@ -193,10 +197,10 @@ def crea_app():
             flash(azione())
         except ValueError as e:
             flash(str(e))
-        return redirect(url_for('pagina_notturni'))
+        return redirect(url_for('pagina_test'))
 
-    @app.route('/notturni/aggiungi', methods=['POST'])
-    def aggiungi_notturni():
+    @app.route('/test/aggiungi', methods=['POST'])
+    def aggiungi_test():
         """Aggiunge i casi con i semi e le classi negli intervalli scelti, senza ritardi, con, o tutti e due."""
         def aggiungi():
             f = request.form
@@ -212,31 +216,31 @@ def crea_app():
             if len(nuovi) > MAX_CASI_PER_VOLTA:
                 raise ValueError('Sono %s casi: al massimo %s per volta.'
                                  % (numero(len(nuovi)), numero(MAX_CASI_PER_VOLTA)))
-            aggiunti = notturni.aggiungi(nuovi)
+            aggiunti = test.aggiungi(nuovi)
             return 'Aggiunti %s casi (%s c\'erano già). GitHub li esegue dalla prossima esecuzione.' % (
                 numero(aggiunti), numero(len(nuovi) - aggiunti))
         return _su_github(aggiungi)
 
-    @app.route('/notturni/togli', methods=['POST'])
-    def togli_notturni():
+    @app.route('/test/togli', methods=['POST'])
+    def togli_test():
         """Toglie i casi scelti: arrivano in `casi` come «seme-classi-ritardi», separati da virgole."""
         def togli():
             scelti = [tuple(int(x) for x in c.split('-')) for c in (request.form.get('casi') or '').split(',') if c]
-            notturni.togli(scelti)
+            test.togli(scelti)
             return 'Tolti %s casi.' % numero(len(scelti))
         return _su_github(togli)
 
-    @app.route('/notturni/impostazioni', methods=['POST'])
-    def impostazioni_notturni():
+    @app.route('/test/impostazioni', methods=['POST'])
+    def impostazioni_test():
         """Il tempo di ogni caso."""
         def imposta():
             tempo = int(request.form.get('secondi') or 0)
-            notturni.imposta(tempo)
+            test.imposta(tempo)
             return 'Dalla prossima esecuzione ogni caso ha al massimo %d secondi.' % tempo
         return _su_github(imposta)
 
-    @app.route('/notturni/esegui', methods=['POST'])
-    def esegui_notturni():
+    @app.route('/test/esegui', methods=['POST'])
+    def esegui_test():
         """Chiede a GitHub di eseguire i test adesso."""
         def esegui():
             github.esegui()

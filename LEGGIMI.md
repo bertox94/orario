@@ -19,9 +19,9 @@ ogni pagina del sito, i limiti), è in `DESCRIZIONE.md`.
   - `__main__.py`: i comandi.
 - `sito/`: il sito (Flask), con le scuole, i loro orari e i test. Non calcola niente: lancia il programma e mostra.
 - `prove/prova.py`: la prova automatica.
-- `prove/notturno.py`, `prove/regole.py` e `.github/workflows/notturni.yml`: i test che GitHub lancia sulle sue
-  macchine una volta alla settimana e a ogni modifica del programma, con i due metodi (si chiamavano «notturni»
-  quando partivano ogni notte: i nomi dei file sono rimasti); i risultati si leggono nella pagina «Test» del sito.
+- `prove/casi.py`, `prove/regole.py` e `.github/workflows/test.yml`: i test che GitHub lancia sulle sue
+  macchine una volta alla settimana e a ogni modifica del programma, con i due metodi (fino al 30 novembre 2026 si chiamavano
+  «notturni»); i risultati si leggono nella pagina «Test» del sito.
 
 ## Usarlo a mano
 
@@ -85,7 +85,7 @@ python3 -m sito avvia --host 0.0.0.0 --porta 8000   # visibile dalla rete locale
 - **Test**: li esegue GitHub una volta alla settimana, a ogni modifica del programma, e quando lo si chiede dalla
   pagina. Sono due: le regole (orari giusti e orari rovinati apposta, giudicati dalla verifica e dai due metodi, che
   devono essere d'accordo: `prove/regole.py`) e i casi (480 scuole casuali di cui si rifà l'orario). La pagina cambia
-  i casi che GitHub esegue (il file `prove/notturni.json`: ogni cambiamento è un commit in `main`) e mostra i
+  i casi che GitHub esegue (il file `prove/casi.json`: ogni cambiamento è un commit in `main`) e mostra i
   risultati dell'ultima esecuzione e che cosa è cambiato rispetto a quella prima. Per cambiare i casi serve un token di GitHub nel file
   `sito/lavoro/github_token` (`DESCRIZIONE.md`, capitolo 16).
 

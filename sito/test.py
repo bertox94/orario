@@ -1,10 +1,11 @@
-"""I test notturni: un elenco di casi casuali (seme, classi, con o senza ritardi) che si rifanno tutti ogni notte, per
-vedere se i risultati cambiano quando cambia il programma.
+"""I test: un elenco di casi casuali (seme, classi, con o senza ritardi) di cui si rifa' l'orario, per vedere se i
+risultati cambiano quando cambia il programma, e i test delle regole. (Fino al 30 novembre 2026 si chiamavano «test
+notturni», e questo file notturni.py: partivano ogni notte.)
 
 Dal 29 novembre 2026 (richiesta di Alb) non li esegue piu' questo computer: li esegue GitHub
-(.github/workflows/notturni.yml), su quattro macchine sue. Qui si fanno due cose (github.py):
-- si cambia l'elenco dei casi e il tempo di ogni caso: e' il file prove/notturni.json del repository, quello che
-  GitHub legge ogni notte. Ogni cambiamento e' un commit in main, fatto con il token di GitHub;
+(.github/workflows/test.yml), su quattro macchine sue. Qui si fanno due cose (github.py):
+- si cambia l'elenco dei casi e il tempo di ogni caso: e' il file prove/casi.json del repository, quello che
+  GitHub legge a ogni esecuzione. Ogni cambiamento e' un commit in main, fatto con il token di GitHub;
 - si mostrano i risultati dell'ultima esecuzione, e che cosa e' cambiato rispetto a quella prima.
 """
 from . import github
@@ -66,7 +67,7 @@ def aggiungi(nuovi):
         presenti = {tuple(c) for c in dati['casi']}
         aggiunti.extend(sorted({(s, k, int(r)) for s, k, r in nuovi} - presenti))
         return {'tempo': dati['tempo'], 'casi': list(presenti) + aggiunti}
-    github.salva(cambia, 'Test notturni: casi aggiunti dal sito')
+    github.salva(cambia, 'Test: casi aggiunti dal sito')
     return len(aggiunti)
 
 
@@ -74,7 +75,7 @@ def togli(da_togliere):
     """Toglie i casi (seme, classi, ritardi)."""
     via = {tuple(c) for c in da_togliere}
     github.salva(lambda dati: {'tempo': dati['tempo'], 'casi': [c for c in dati['casi'] if tuple(c) not in via]},
-                 'Test notturni: casi tolti dal sito')
+                 'Test: casi tolti dal sito')
 
 
 def imposta(tempo):
@@ -82,4 +83,4 @@ def imposta(tempo):
     if not 1 <= tempo <= MAX_SECONDI:
         raise ValueError('Il tempo di un caso va da 1 a %d secondi.' % MAX_SECONDI)
     github.salva(lambda dati: {'tempo': tempo, 'casi': dati['casi']},
-                 'Test notturni: %d secondi per caso (dal sito)' % tempo)
+                 'Test: %d secondi per caso (dal sito)' % tempo)

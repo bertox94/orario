@@ -15,13 +15,13 @@ tutto in Python», e la ricerca in C «toglila da main»). Vedi `LEGGIMI.md` e, 
   che uno risponda, e nei test del sito si vede sempre come vanno tutti e due), `verifica.py` (l'orario
   ricontrollato da capo, senza usare il metodo), `__main__.py` (i comandi `genera`, `risolvi`, `verifica`).
 - `sito/` (Flask, senza login né database): due schede. **Scuole** (`scuole.py`: i dati di ogni scuola, scritti a
-  mano o generati a caso; `prove.py`: l'orario di una scuola in tempo reale, dalla sua pagina) e **Test notturni**
-  (`notturni.py`, `github.py`). Dal 29 novembre 2026 (richiesta di Alb) la scheda «Prove» sui casi casuali non c'è
-  più, e i test notturni non girano più sul Raspberry: li esegue solo GitHub, e la pagina cambia i casi che GitHub
-  esegue (`prove/notturni.json`) e ne mostra i risultati (ramo `notturni-risultati`). Mostra
+  mano o generati a caso; `prove.py`: l'orario di una scuola in tempo reale, dalla sua pagina) e **Test**
+  (`test.py`, `github.py`). Dal 29 novembre 2026 (richiesta di Alb) la scheda «Prove» sui casi casuali non c'è
+  più, e i test non girano più sul Raspberry: li esegue solo GitHub, e la pagina cambia i casi che GitHub
+  esegue (`prove/casi.json`) e ne mostra i risultati (ramo `test-risultati`). Mostra
   soltanto: i casi e gli orari li fa il programma.
 - **Attenzione: il sito fa commit in `main`** (con il token di GitHub che sta sul Raspberry) ogni volta che Alb
-  cambia i casi o il tempo dei test notturni dalla pagina: tocca solo `prove/notturni.json`. Prima di un commit:
+  cambia i casi o il tempo dei test dalla pagina: tocca solo `prove/casi.json`. Prima di un commit:
   `git pull --rebase origin main`. Quel file non si riscrive da qui senza chiederlo.
 - `prove/prova.py`: la prova automatica (caso generato, esito e verifica su 54 casi).
 - `prove/regole.py` (29 novembre 2026, richiesta di Alb): i test delle regole. Orari giusti e rovinati, giudicati
@@ -29,9 +29,11 @@ tutto in Python», e la ricerca in C «toglila da main»). Vedi `LEGGIMI.md` e, 
   capitolo 23). Dopo una modifica a una regola va rifatto: `python3 prove/regole.py` (qui solo con HiGHS).
 - I test su GitHub partono una volta alla settimana, a ogni push in `main` che tocca `orario/`, e a richiesta (dal
   sito o con `gh`): non più ogni notte.
-- `prove/notturno.py` e `.github/workflows/notturni.yml`: i 480 casi che GitHub fa girare con i due metodi sulle
+- `prove/casi.py` e `.github/workflows/test.yml`: i 480 casi che GitHub fa girare con i due metodi sulle
   sue macchine (gratis: il repository è pubblico). È il solo posto, oltre al Raspberry, dove gira il vero CP-SAT.
-  I nomi «notturni» sono rimasti da quando partivano ogni notte.
+  Fino al 30 novembre 2026 si chiamavano «notturni» (`prove/notturno.py`, `prove/notturni.json`, `notturni.yml`,
+  `sito/notturni.py`, ramo `notturni-risultati`): rinominati su richiesta di Alb. Il ramo `notturni-risultati`
+  resta su GitHub (il sito lo legge finché quello nuovo è vuoto): non si cancella senza chiederlo.
 - `bf_search/`: SQL di Alb, da non toccare senza chiedere.
 
 La ricerca in C (un'ora alla volta, i controlli A–G, i passi su file, i ritorni, «Continua», «Cambia questa
@@ -43,7 +45,7 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
   aspettare il suo «ok». Gli stabili si toccano solo quando lo chiede.
 - Prima di ogni commit che tocca `orario/`: `python3 prove/prova.py` deve finire con «tutto come atteso»; dopo una
   modifica voluta, `--aggiorna`, e dirlo nel commit.
-- `genera.py` non si cambia senza chiederlo: cambierebbe i casi di tutti i semi, e i risultati dei test notturni
+- `genera.py` non si cambia senza chiederlo: cambierebbe i casi di tutti i semi, e i risultati dei test su GitHub
   non sarebbero più confrontabili. Le impronte dei casi sono in `prove/attesi.json`.
 - Dopo una modifica a `esatto.py`: ogni orario trovato deve passare la verifica, e nessun caso deve passare da
   «trovato» a «impossibile» o il contrario (sono risposte certe). Va rifatto su tanti casi, non solo sui 54.
@@ -59,7 +61,7 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
 - Le ore buche dei docenti rendono lento il metodo: `esatto.risolvi` chiede prima senza e poi, se serve, con tutte.
   Con «al massimo 1 al giorno, obbligatoria per chi fa 5 ore» restavano al
   limite, con il solo HiGHS e 60 secondi, 39 casi su 480 (la regola di adesso, più stretta, si misura dai test
-  notturni su GitHub); senza l'obbligo erano 16, con «al massimo 2» erano 4
+  su GitHub); senza l'obbligo erano 16, con «al massimo 2» erano 4
   (`prove/prova.py` quelli al limite non li confronta). Una versione più stretta (nessuna con 1–3 ore di lezione, al massimo 1 con 4–5), provata il 27
   novembre 2026, ne lasciava 55 su 480, e Alb l'ha tolta. CP-SAT (ramo `prova/cp-sat`) su quei 55 ne risolveva 11.
 - Dal 29 novembre 2026 (richiesta di Alb) le ore buche dei docenti sono, se la scuola non dice altro, una

@@ -12,9 +12,9 @@
     <a class="nome" href="{{ url_for('pagina_scuole') }}">Orario scolastico</a>
     <nav class="schede">
       {# (la prova di una scuola fa parte delle scuole) #}
-      {% set dove = 'notturni' if request.path.startswith('/notturni') else 'scuole' %}
+      {% set dove = 'test' if request.path.startswith('/test') else 'scuole' %}
       <a href="{{ url_for('pagina_scuole') }}" class="{{ 'attiva' if dove == 'scuole' }}">Scuole</a>
-      <a href="{{ url_for('pagina_notturni') }}" class="{{ 'attiva' if dove == 'notturni' }}">Test</a>
+      <a href="{{ url_for('pagina_test') }}" class="{{ 'attiva' if dove == 'test' }}">Test</a>
     </nav>
   </header>
   {% for m in get_flashed_messages() %}<p class="messaggio">{{ m }}</p>{% endfor %}

@@ -1,7 +1,7 @@
 """Il sito dell'orario: fa girare il programma (la cartella orario/) e ne mostra i risultati.
 
 Due parti. Le scuole: i dati di ogni scuola, scritti a mano o generati a caso da un seme, e il suo orario fatto in
-tempo reale (una «prova»), con la verifica, oppure la dimostrazione che un orario non esiste. I test notturni: un
+tempo reale (una «prova»), con la verifica, oppure la dimostrazione che un orario non esiste. I test: un
 elenco di casi casuali che GitHub rifa' ogni notte, per vedere che cosa cambia quando cambia il programma; qui se ne
 cambiano i casi e se ne leggono i risultati.
 
@@ -13,7 +13,7 @@ I file:
 - scuole.py     le scuole: i dati di ogni scuola, da cui far fare l'orario
 - prove.py      le prove: l'orario di una scuola in tempo reale
 - notte.py      le scuole di cui fare l'orario di notte, con piu' tempo
-- notturni.py   i test notturni: i casi e i risultati di GitHub
+- test.py       i test: i casi e i risultati di GitHub
 - github.py     leggere e scrivere su GitHub il file dei casi, leggere i risultati
 - programma.py  generare un caso e lanciare il programma
 - archivio.py   la cartella di lavoro e i file JSON

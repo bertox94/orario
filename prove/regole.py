@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """I test delle regole: le regole dell'orario funzionano? Un orario giusto viene accettato, e uno sbagliato rifiutato?
-Lo lancia ogni notte GitHub insieme ai test notturni (.github/workflows/notturni.yml); si puo' lanciare anche a mano.
+Lo lancia GitHub insieme ai test sui casi (.github/workflows/test.yml); si puo' lanciare anche a mano.
 
 Le otto regole sono scritte tre volte, in tre modi diversi e senza niente in comune:
 - nella verifica (orario/verifica.py): il controllo diretto, cella per cella;

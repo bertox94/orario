@@ -12,7 +12,7 @@ from .app import crea_app
 
 def main():
     ap = argparse.ArgumentParser(prog='python3 -m sito',
-                                 description='Il sito dell\'orario: le scuole, i loro orari, e i test notturni.')
+                                 description='Il sito dell\'orario: le scuole, i loro orari, e i test.')
     # un solo comando, «avvia», con l'indirizzo e la porta
     sotto = ap.add_subparsers(dest='comando', required=True)
     a = sotto.add_parser('avvia', help='avvia il sito')
