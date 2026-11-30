@@ -92,15 +92,18 @@ def crea_app():
         """Una scuola nuova: vuota, oppure con i dati di un caso casuale da cui partire."""
         f = request.form
         try:
-            dati = scuole.vuota()
+            dati, nome = scuole.vuota(), f.get('nome') or ''
             if f.get('partenza') == 'casuale':
-                dati = scuole.da_testo(programma.genera(int(f.get('seme') or 0), int(f.get('classi') or 0),
-                                                        f.get('ritardi') == 'con'))
-            nome = f.get('nome') or ''
-            if f.get('partenza') == 'casuale' and not nome.strip():
-                # (una scuola generata a caso senza nome prende quello del suo caso)
-                nome = 'Seme %d, %d classi, %s ritardi' % (int(f.get('seme') or 0), int(f.get('classi') or 0),
-                                                           'con' if f.get('ritardi') == 'con' else 'senza')
+                # una scuola a caso non deve essere impossibile: se quella del seme chiesto lo e', si passa ai semi
+                # dopo (programma.genera_possibile)
+                seme, classi, ritardi = int(f.get('seme') or 0), int(f.get('classi') or 0), f.get('ritardi') == 'con'
+                testo, usato = programma.genera_possibile(seme, classi, ritardi)
+                dati = scuole.da_testo(testo)
+                if not nome.strip():   # (senza un nome prende quello del suo caso)
+                    nome = 'Seme %d, %d classi, %s ritardi' % (usato, classi, 'con' if ritardi else 'senza')
+                if usato != seme:
+                    flash('Con il seme %d non c\'è una scuola con un orario possibile%s: ho usato il seme %d.' % (
+                        seme, '' if usato == seme + 1 else ', e nemmeno con i semi fino al %d' % (usato - 1), usato))
             n = scuole.nuova(nome, dati)
         except ValueError as e:
             flash(str(e))

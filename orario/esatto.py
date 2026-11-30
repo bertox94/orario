@@ -381,3 +381,11 @@ def accetta(scuola, orario):
     if r.status != 0:
         return False, None
     return True, int(round(r.fun)) if preferenza else None
+
+
+def possibile(scuola, tempo=15):
+    """Un orario per questa scuola esiste? Si guardano solo le regole tassative (le ore buche come preferenza: il
+    tetto). Ritorna True (c'e': ne ha trovato uno), False (dimostrato: non esiste) o None (non si sa: tempo finito).
+    Serve al sito, per non creare scuole a caso senza orario; di solito risponde in un secondo."""
+    esito, _, _ = _chiedi(_Conti(scuola, TETTO if scuola['ore_buche'] == PREFERENZA else OBBLIGO), tempo)
+    return {TROVATO: True, IMPOSSIBILE: False}.get(esito)

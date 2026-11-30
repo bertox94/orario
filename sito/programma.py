@@ -4,6 +4,7 @@ fermare chiudendo il processo). Le usano sia le prove sia i test notturni."""
 import os
 import subprocess
 import sys
+import time
 
 from orario import genera as _genera
 
@@ -14,6 +15,28 @@ def genera(seme, classi, ritardi):
     """Il testo del caso casuale (seme, classi, con o senza ritardi). ValueError, con il messaggio da mostrare, se i
     numeri non vanno o il caso non si riesce a generare."""
     return _genera.genera(seme, classi, ritardi)
+
+
+def genera_possibile(seme, classi, ritardi, tentativi=40, tempo=60):
+    """Una scuola a caso che non sia impossibile: prova il seme chiesto e, se e' dimostrato che la sua scuola non ha
+    un orario, i semi dopo, uno alla volta. Una scuola di cui in 15 secondi non si riesce a sapere se un orario
+    esiste va bene: impossibile non e'. Ritorna (il testo del caso, il seme usato). ValueError se i numeri non
+    vanno, o se tutti i semi provati danno scuole senza orario."""
+    from orario import esatto, scuola
+    fine = time.time() + tempo
+    for s in range(seme, seme + tentativi):
+        try:
+            testo = _genera.genera(s, classi, ritardi)
+        except ValueError:
+            if s == seme:
+                raise        # (numeri che non vanno: lo dice il generatore)
+            continue         # (un seme dopo che non si riesce a generare: si salta)
+        if esatto.possibile(scuola.leggi_testo(testo), 15) is not False:
+            return testo, s
+        if time.time() > fine:
+            break
+    raise ValueError('Dal seme %d al seme %d nessuna scuola con %d classi ha un orario possibile: prova un altro '
+                     'seme, o senza ritardi.' % (seme, s, classi))
 
 
 def scrivi_caso(testo, file):

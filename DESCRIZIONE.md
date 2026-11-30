@@ -658,6 +658,14 @@ caso casuale: seme, classi, ritardi) e poi, se si vuole, si cambia.
 Ingresso e uscita sono indici di ore; il giorno libero è il nome di un giorno o `qualunque`. Le classi non
 hanno un elenco: sono quelle che compaiono nelle lezioni.
 
+**Una scuola a caso non è mai impossibile** (30 novembre 2026, richiesta di Alb). Creando una scuola da un caso
+casuale il sito controlla subito, con HiGHS e le sole regole fisse (`esatto.possibile`, di solito un secondo; al
+massimo 15), se un orario esiste. Se è dimostrato che non esiste prova il seme dopo, e così via (fino a 40 semi o 60
+secondi): la scuola nasce dal primo seme che non è impossibile, e un messaggio dice quale seme è stato usato al
+posto di quello scritto. Una scuola di cui in 15 secondi non si riesce a sapere niente va bene così: impossibile non
+è. Con i ritardi circa sei scuole su dieci non hanno un orario, quindi capita spesso di saltare uno o due semi. Il
+generatore non cambia: i casi dei test su GitHub restano gli stessi, impossibili compresi.
+
 **L'elenco** (`/scuole`). Un modulo per una scuola nuova: il nome (se manca: «Scuola N») e da che cosa si parte: una
 scuola vuota (sei giorni da Lun a Sab, sei ore da 08 a 13, 5 prime ore con lezione, nient'altro) oppure un caso
 casuale (seme, classi, ritardi: i suoi dati diventano quelli della scuola). Sotto, le scuole dalla più recente: nome
