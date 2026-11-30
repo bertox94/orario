@@ -27,7 +27,7 @@ import time
 
 from ortools.sat.python import cp_model
 
-from .scuola import BUCA, PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce
+from .scuola import BUCA, PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce, ha_preferenze
 
 TROVATO, IMPOSSIBILE, LIMITE_DI_TEMPO = 'trovato', 'impossibile', 'limite di tempo'
 
@@ -103,6 +103,7 @@ def modello(scuola, cp=cp_model):
 
     for t in range(T):
         classi_sue = sorted({voci[v][0] for v in voci_del_docente[t]})
+        materie_sue = sorted({voci[v][4] for v in voci_del_docente[t]})
         giorni_di_lezione = []
         for g in range(G):
             # y: in ogni ora la somma delle x delle sue voci; al massimo una (regola 2: una classe per volta)
@@ -129,8 +130,7 @@ def modello(scuola, cp=cp_model):
             w = m.NewBoolVar('w_%d_%d' % (t, g))
             m.AddMaxEquality(w, [y[h] for h in presenti])
             giorni_di_lezione.append(w)
-            # regola 4 (in una classe: al massimo tante ore, di seguito) e regola 5 (le classi del giorno)
-            entra = []
+            # regola 4 (in una classe: al massimo tante ore, di seguito)
             for k in classi_sue:
                 q = [uguale_alla_somma('q_%d_%d_%d_%d' % (t, k, g, h),
                                        [x[v, g, h] for v in voci_del_docente[t] if voci[v][0] == k and (v, g, h) in x])
@@ -148,11 +148,26 @@ def modello(scuola, cp=cp_model):
                                     m.AddBoolOr([q[a].Not(), q[c].Not()])
                                 else:
                                     m.AddBoolOr([q[a].Not(), q[c].Not(), q[h]])
-                e = m.NewBoolVar('e_%d_%d_%d' % (t, k, g))
-                m.AddMaxEquality(e, ci_sono)
-                entra.append(e)
-            if len(entra) > scuola['classi_al_giorno']:
-                m.Add(sum(entra) <= scuola['classi_al_giorno'])
+            # regola 5: al massimo tante materie diverse nel giorno. z: quel giorno insegna quella materia. Come
+            # preferenza un'incognita «pagata», che se vale 1 lascia superare il massimo. (Solo per chi ha piu'
+            # materie del massimo.)
+            if len(materie_sue) > scuola['materie_al_giorno']:
+                insegna = []
+                for materia in materie_sue:
+                    lezioni = [x[v, g, h] for v in voci_del_docente[t] if voci[v][4] == materia
+                               for h in range(O) if (v, g, h) in x]
+                    if lezioni:
+                        z = m.NewBoolVar('z_%d_%d_%d' % (t, materia, g))
+                        m.AddMaxEquality(z, lezioni)
+                        insegna.append(z)
+                if len(insegna) > scuola['materie_al_giorno']:
+                    if scuola['max_materie'] == PREFERENZA:
+                        paga = m.NewBoolVar('pm_%d_%d' % (t, g))
+                        pagate.append(paga)
+                        m.Add(sum(insegna) <= scuola['materie_al_giorno']
+                              + (len(insegna) - scuola['materie_al_giorno']) * paga)
+                    else:
+                        m.Add(sum(insegna) <= scuola['materie_al_giorno'])
         # regola 3, il giorno libero qualunque: almeno un giorno senza lezioni
         if docenti[t][3] == QUALUNQUE:
             m.Add(sum(giorni_di_lezione) <= G - 1)
@@ -223,7 +238,7 @@ def risolvi(scuola, tempo=300, intanto=None, fili=None, partenza_da=None, partit
     risolutore = cp_model.CpSolver()
     risolutore.parameters.max_time_in_seconds = float(tempo)
     risolutore.parameters.num_search_workers = fili or max(1, min(4, (os.cpu_count() or 2) - 1))
-    if scuola['ore_buche'] == PREFERENZA:
+    if ha_preferenze(scuola):
         a_ogni_orario = _A_ogni_orario(passa if intanto else None)
         arrivato, fermato = [], []   # l'orario di partenza, se arriva in tempo; e «la prima ricerca e' finita»
 
@@ -288,4 +303,4 @@ def accetta(scuola, orario):
     stato = risolutore.Solve(m)
     if stato not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return False, None
-    return True, int(round(risolutore.ObjectiveValue())) if scuola['ore_buche'] == PREFERENZA else None
+    return True, int(round(risolutore.ObjectiveValue())) if ha_preferenze(scuola) else None

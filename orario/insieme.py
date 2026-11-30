@@ -31,7 +31,7 @@ import signal
 import time
 
 from . import verifica
-from .scuola import PREFERENZA
+from .scuola import ha_preferenze
 
 TROVATO, IMPOSSIBILE, LIMITE_DI_TEMPO, CONTRADDIZIONE = 'trovato', 'impossibile', 'limite di tempo', 'contraddizione'
 # i metodi, nell'ordine in cui si mostrano: il nome breve, come si scrive, il modulo, e il pacchetto che gli serve
@@ -60,7 +60,7 @@ def risolvi(scuola, tempo=300, a_ogni_passo=None):
     stato = {'esito': 'in corso', 'secondi': 0, 'metodi': {}}
     risposte, processi = multiprocessing.Queue(), {}
     # la staffetta: la coda per passare a CP-SAT il primo orario di HiGHS (solo con le ore buche come preferenza)
-    staffetta = multiprocessing.Queue() if scuola['ore_buche'] == PREFERENZA else None
+    staffetta = multiprocessing.Queue() if ha_preferenze(scuola) else None
     # 1. un processo per ogni metodo installato
     for nome, _, modulo, pacchetto in METODI:
         if importlib.util.find_spec(pacchetto) is None:

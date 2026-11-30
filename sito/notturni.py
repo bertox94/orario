@@ -24,7 +24,7 @@ def _test_delle_regole(regole):
         return {'nome': nome, 'orari': x['orari'], 'metodi': metodi, 'esito': 'superato' if superato else 'fallito'}
     righe = [riga('Regole: un orario giusto è accettato', regole['giusti'])]
     righe += [riga('Regole: rifiutato chi viola «%s»' % x['regola'], x, True) for x in regole['regole']]
-    righe.append(riga('Regole: stesso conto della preferenza', regole['preferenza']))
+    righe.append(riga('Regole: stesso conto delle preferenze', regole['preferenza']))
     return {r['nome']: r for r in righe}
 
 

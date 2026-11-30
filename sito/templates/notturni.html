@@ -7,8 +7,9 @@
   I test sono di due tipi: scuole generate a caso (seme, classi, con o senza ritardi) di cui si rifà l'orario, per
   vedere se i risultati cambiano quando cambia il programma; e le regole, provate con orari giusti e orari sbagliati
   apposta (i due metodi devono accettare i primi e rifiutare i secondi, come fa la verifica).</p>
-<p class="nota">Le regole: valgono tutte le regole fisse, e la regola sulle ore buche dei docenti è una preferenza. Il numero
-  accanto a «trovato» dice in quante giornate di docente quella preferenza non è rispettata (★: è dimostrato che meno
+<p class="nota">Le regole: valgono tutte le regole fisse, e le due che una scuola può allentare (le ore buche dei docenti, il
+  massimo di materie al giorno) sono preferenze. Il numero
+  accanto a «trovato» dice in quante giornate di docente una preferenza non è rispettata (★: è dimostrato che meno
   non si può). «da HiGHS»: CP-SAT non aveva ancora un orario suo, ed è ripartito dal primo di HiGHS per migliorarlo.</p>
 {% if n.errore %}<p class="messaggio">{{ n.errore }}</p>{% endif %}
 
@@ -67,7 +68,7 @@ const scelti = new Set();   // i casi scelti con le caselle (le loro chiavi)
 
 // il costo di un orario: le giornate di docente fuori dalla preferenza sulle ore buche, e una stellina se e'
 // dimostrato che meno non si puo'
-const costo = (c, ottimo) => c == null ? '' : ` <span class="nota" title="giornate di docente fuori dalla preferenza sulle ore buche${ottimo ? ': il minimo' : ''}">${numero(c)}${ottimo ? '★' : ''}</span>`;
+const costo = (c, ottimo) => c == null ? '' : ` <span class="nota" title="giornate di docente fuori dalle preferenze${ottimo ? ': il minimo' : ''}">${numero(c)}${ottimo ? '★' : ''}</span>`;
 const secondi = s => s == null ? '' : s.toFixed(1).replace('.', ',') + ' s';
 
 // la cella di un metodo: il suo esito, i suoi secondi, il costo del suo orario
@@ -141,7 +142,7 @@ function mostraCasi() {
   const fatti = n.casi.filter(c => c.ultimo && c.ultimo.metodi);
   document.getElementById('conto').innerHTML = `${numero(n.casi.length + n.regole.length)} test: ` +
     Object.entries(esiti).map(([e, q]) => `<span class="esito esito-${esc(e.replace(/ /g, '-'))}">${numero(q)} ${esc(e)}</span>`).join('') +
-    (con.length ? ` Orari che rispettano anche la preferenza: ${numero(con.filter(c => c.ultimo.costo === 0).length)} su ${numero(con.length)}; ` +
+    (con.length ? ` Orari che rispettano anche le preferenze: ${numero(con.filter(c => c.ultimo.costo === 0).length)} su ${numero(con.length)}; ` +
       `negli altri, ${numero(con.reduce((a, c) => a + c.ultimo.costo, 0))} giornate fuori in tutto.` : '') +
     (fatti.length ? ` Con una risposta certa: HiGHS ${numero(fatti.filter(c => certo(c, 'highs')).length)}, CP-SAT ${numero(fatti.filter(c => certo(c, 'cpsat')).length)}` +
       ` (ripartito dall'orario di HiGHS in ${numero(fatti.filter(c => m(c, 'cpsat')[5]).length)}).` : '');

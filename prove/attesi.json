@@ -242,7 +242,8 @@
  },
  "seme 1, 14 classi, con ritardi": {
   "caso": "7a55668c3e4b",
-  "esito": "limite di tempo"
+  "esito": "trovato",
+  "verificato": true
  },
  "seme 2, 20 classi, senza ritardi": {
   "caso": "95bd0e220b18",

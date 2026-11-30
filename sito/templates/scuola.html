@@ -45,7 +45,7 @@
       <td class="nota">{{ i.inizio|data }}</td>
       <td><span class="esito esito-{{ (t.esito or 'in corso')|replace(' ', '-') }}">{{ t.esito or 'in corso' }}</span>
         {% if t.verifica and not t.verifica.ok %}<span class="nota male">non valido</span>{% endif %}
-        {% if t.costo is defined %}<span class="nota">{{ 'tutte le preferenze rispettate' if not t.costo else '%d giornate fuori dalla preferenza sulle ore buche'|format(t.costo) }}</span>{% endif %}</td>
+        {% if t.costo is defined %}<span class="nota">{{ 'tutte le preferenze rispettate' if not t.costo else '%d giornate di docente fuori dalle preferenze'|format(t.costo) }}</span>{% endif %}</td>
       <td class="num">{{ ('%.1f s'|format(t.secondi))|replace('.', ',') if t.secondi is defined and t.secondi is not none }}</td>
       <td>{% if not t.gira %}<form method="post" action="{{ url_for('elimina', n=i.numero) }}" class="elimina-prova">
         <button class="secondario piccolo">Elimina</button></form>{% endif %}</td>
@@ -58,7 +58,7 @@
 <script>
 // ---- i dati ----
 // Quelli di sito/scuole.py, con i nomi scritti per esteso:
-//   giorni, ore, obbligatorie, ore_buche (preferenza | obbligo), materie [nome, tipo di aula], aule [nome, tipo],
+//   giorni, ore, obbligatorie, ore_buche e max_materie (preferenza | obbligo), materie [nome, tipo di aula], aule [nome, tipo],
 //   docenti [nome, ingresso, uscita, giorno libero], lezioni [classe, materia, docente, codocente o '', ore]
 // La pagina li tiene qui, li cambia a ogni campo modificato e li manda tutti insieme con «Salva».
 let dati = {{ s.dati|tojson }};
@@ -151,27 +151,33 @@ const SEZIONI = {
   regole: {
     spiegazione: 'Le regole che l\'orario di questa scuola deve rispettare. Quelle fisse valgono sempre: un orario che ne viola una non viene dato. Le preferenze si possono non rispettare: il programma cerca l\'orario che le viola meno volte, e dice quante.',
     disegna() {
-      const R = REGOLE, obbligo = dati.ore_buche === 'obbligo';
+      const R = REGOLE;
+      // le due regole che la scuola può avere come fisse o come preferenze: la voce dei dati, il nome, il testo
       const buche = `Ore buche dei docenti (ore senza lezione tra la prima e l'ultima lezione del giorno): nessuna fino a ${R.ore_per_una_buca - 1} ore di lezione nel giorno, al massimo ${R.buche_al_giorno} da ${R.ore_per_una_buca} ore, ` +
         `e con ${R.lezioni_al_giorno} ore la pausa è obbligatoria.`;
+      const materie = `In un giorno un docente insegna al massimo ${R.materie_al_giorno} materie diverse.`;
+      const scelte = [['max_materie', 'Il massimo di materie al giorno', materie], ['ore_buche', 'La regola sulle ore buche dei docenti', buche]];
+      const fissa = voce => dati[voce] === 'obbligo';
       const fisse = [
         'Ogni lezione fa esattamente le sue ore la settimana, nella sua classe.',
         'Un docente è in una sola classe per volta.',
         'Un docente insegna solo quando è a scuola: non prima della sua entrata, non dopo la sua uscita, non nel suo giorno libero. Ogni docente ha un giorno libero.',
         `In una classe, in un giorno, un docente fa al massimo ${R.ore_di_seguito} ore, e le fa di seguito.`,
-        `In un giorno un docente insegna in al massimo ${R.classi_al_giorno} classi.`,
+        ...(fissa('max_materie') ? [materie] : []),
         `In un giorno un docente fa al massimo ${R.lezioni_al_giorno} ore di lezione.`,
-        obbligo ? buche : `Un docente non ha mai più di ${R.tetto_buche} ore buche in un giorno.`,
+        fissa('ore_buche') ? buche : `Un docente non ha mai più di ${R.tetto_buche} ore buche in un giorno.`,
         `In ogni classe le prime ${dati.obbligatorie} ore di ogni giorno hanno lezione, e dopo un'ora buca la classe quel giorno non ha più lezione.`,
         'Ogni lezione si fa in un\'aula del tipo che la sua materia chiede, e in un\'aula c\'è una classe per volta.'];
+      const preferenze = scelte.filter(([voce]) => !fissa(voce)).map(([, , testo]) => testo);
       const elenco = righe => '<ul class="regole">' + righe.map(r => `<li>${esc(r)}</li>`).join('') + '</ul>';
       return "<h2>Regole fisse</h2>" + elenco(fisse) +
         "<h2>Preferenze</h2>" +
-        (obbligo ? '<p class="nota">Nessuna: la regola sulle ore buche dei docenti è tra quelle fisse.</p>'
-                 : elenco([buche]) + '<p class="nota">Ogni giornata di un docente che non la rispetta conta 1: l\'orario migliore è quello con meno giornate così. La pagina della prova dice quante sono e quali.</p>') +
-        '<div class="modulo"><label>La regola sulle ore buche dei docenti è <select id="ore_buche"><option value="preferenza">una preferenza</option>' +
-        `<option value="obbligo" ${obbligo ? 'selected' : ''}>una regola fissa</option></select></label></div>` +
-        '<p class="nota">Come regola fissa è più difficile: in alcune scuole un orario che la rispetta sempre non c\'è, o non si trova in tempo.</p>';
+        (preferenze.length ? elenco(preferenze) + '<p class="nota">Ogni giornata di un docente che non rispetta una preferenza conta 1: l\'orario migliore è quello con meno giornate così. La pagina della prova dice quante sono e quali.</p>'
+                           : '<p class="nota">Nessuna: tutte le regole sono fisse.</p>') +
+        '<h2>Fissa o preferenza</h2><div class="modulo">' + scelte.map(([voce, nome]) =>
+          `<label>${nome} è <select data-regola="${voce}"><option value="preferenza">una preferenza</option>` +
+          `<option value="obbligo" ${fissa(voce) ? 'selected' : ''}>una regola fissa</option></select></label>`).join('') + '</div>' +
+        '<p class="nota">Con una regola fissa in più trovare l\'orario è più difficile: in alcune scuole un orario che la rispetta sempre non c\'è, o non si trova in tempo.</p>';
     },
   },
 };
@@ -223,8 +229,8 @@ box.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'filtro') { classeScelta = t.value; return disegna(); }
   if (sezione === 'settimana') return settimanaCambiata();
-  // nelle regole si sceglie solo come vale quella sulle ore buche: l'elenco si ridisegna
-  if (sezione === 'regole') { dati.ore_buche = t.value; modificato(); return disegna(); }
+  // nelle regole si sceglie solo se una regola e' fissa o preferenza: l'elenco si ridisegna
+  if (sezione === 'regole') { dati[t.dataset.regola] = t.value; modificato(); return disegna(); }
   if (t.dataset.i === undefined) return;
   const riga = SEZIONI[sezione].righe()[Number(t.dataset.i)], c = Number(t.dataset.c);
   const numero = t.type === 'number' || (sezione === 'docenti' && (c === 1 || c === 2));

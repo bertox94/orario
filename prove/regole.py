@@ -18,7 +18,10 @@ lei. Il test cerca proprio questo disaccordo:
 5. con le ore buche come preferenza i tre devono anche contare lo stesso numero di giornate fuori dalla preferenza.
 Una regola per cui non si trova nemmeno un orario che viola solo lei non e' stata messa alla prova: e' un allarme.
 
-Meta' delle scuole si provano con le ore buche come obbligo (tutte le regole sono fisse), meta' come preferenza.
+Meta' delle scuole si provano con tutte le regole come obbligo, meta' con le due che una scuola puo' allentare (le
+ore buche, le materie al giorno) come preferenza. Nelle prime il massimo di materie al giorno si abbassa da 4 a
+MATERIE: cosi' la regola stringe, e un orario rovinato la puo' violare (con il massimo di 4 non succederebbe quasi
+mai: pochi docenti hanno piu' di quattro materie).
 
     python3 prove/regole.py --esce regole.json     fa il test e scrive il risultato
     python3 prove/regole.py --riepilogo regole.json   il riepilogo in Markdown; esce con 1 se c'e' un disaccordo
@@ -38,8 +41,9 @@ SCUOLE = ((0, 3, 0), (10, 3, 1), (6, 4, 1), (0, 5, 0), (2, 6, 0), (4, 7, 1), (0,
           (2, 12, 0))
 ROVINATI = 5000         # quanti orari rovinati si fanno da ogni orario giusto (li guarda solo la verifica)
 PER_REGOLA = 6          # di questi, quanti se ne scelgono per ogni regola tra quelli che violano solo lei
+MATERIE = 2             # nelle scuole provate con tutte le regole fisse: il massimo di materie al giorno
 GIUSTI, MISTI = 6, 12   # e quanti tra quelli rimasti giusti, e tra quelli che violano piu' regole
-NOMI = ('Le ore', 'Una classe per volta', 'A scuola', 'In una classe', 'Le classi', 'La giornata del docente',
+NOMI = ('Le ore', 'Una classe per volta', 'A scuola', 'In una classe', 'Le materie', 'La giornata del docente',
         'La giornata della classe', 'Le aule')
 
 
@@ -49,7 +53,16 @@ def rovina(s, orario, caso):
     for _ in range(caso.choice((1, 1, 2, 3))):
         tipo, cella = caso.random(), caso.randrange(len(o))
         k = cella % C
-        if tipo < .5:      # due celle della stessa classe scambiate
+        if tipo < .12 and o[cella] >= 0:
+            # due lezioni della stessa classe e dello stesso docente, ma di materie diverse, scambiate: cambia solo
+            # quali materie il docente insegna in quei giorni (e' il modo di violare solo la regola delle materie)
+            voce = s['voci'][o[cella]]
+            altre = [i for i in range(k, len(o), C) if o[i] >= 0 and s['voci'][o[i]][1:3] == voce[1:3]
+                     and s['voci'][o[i]][4] != voce[4]]
+            if altre:
+                altra = caso.choice(altre)
+                o[cella], o[altra] = o[altra], o[cella]
+        elif tipo < .5:    # due celle della stessa classe scambiate
             altra = caso.randrange(len(o) // C) * C + k
             o[cella], o[altra] = o[altra], o[cella]
         elif tipo < .7:    # una lezione tolta: un'ora buca
@@ -91,13 +104,15 @@ def esegui():
          'diversi': []}
     for numero, (seme, classi, ritardi) in enumerate(SCUOLE):
         modo = scuola.OBBLIGO if numero % 2 == 0 else scuola.PREFERENZA
-        s = dict(scuola.leggi_testo(genera.genera(seme, classi, bool(ritardi))), ore_buche=modo)
+        s = dict(scuola.leggi_testo(genera.genera(seme, classi, bool(ritardi))), ore_buche=modo, max_materie=modo)
+        if modo == scuola.OBBLIGO:
+            s['materie_al_giorno'] = MATERIE   # (il massimo di materie al giorno, abbassato: vedi in cima)
         _, giusto, *_ = esatto.risolvi(s, 60)
         if not giusto:
             continue
         r['scuole'] += 1
         conti = esatto._Conti(s)
-        nome = 'seme %d, %d classi, %s ritardi, ore buche: %s' % (seme, classi, 'con' if ritardi else 'senza', modo)
+        nome = 'seme %d, %d classi, %s ritardi, regole allentabili: %s' % (seme, classi, 'con' if ritardi else 'senza', modo)
         # gli orari rovinati, giudicati dalla verifica; poi la scelta (vedi in cima, punto 3)
         scelti, quanti = [(giusto,) + giudizio_della_verifica(s, conti, giusto)], {}
         for _ in range(ROVINATI):
@@ -152,7 +167,7 @@ def riepilogo(r):
          '| Orari giusti: accettati | %d | | %s |' % (r['giusti']['orari'], ' | '.join(str(r['giusti'][m]) for m in metodi))]
     for x in r['regole']:
         t.append('| Violano «%s»: rifiutati | %d | %d | %s |' % (x['regola'], x['orari'], x['solo'], ' | '.join(str(x[m]) for m in metodi)))
-    t.append('| Preferenza sulle ore buche: stesso conto | %d | | %s |' % (
+    t.append('| Preferenze: stesso conto | %d | | %s |' % (
         r['preferenza']['orari'], ' | '.join(str(r['preferenza'][m]) for m in metodi)))
     if 'cpsat' not in metodi:
         t += ['', 'CP-SAT non è installato: qui il suo modello non è stato provato.']

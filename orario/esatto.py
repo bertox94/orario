@@ -63,7 +63,8 @@ import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import coo_matrix
 
-from .scuola import BUCA, OBBLIGO, PREFERENZA, QUALUNQUE, docenti_della_voce, giornate_fuori_regola
+from .scuola import (BUCA, OBBLIGO, PREFERENZA, QUALUNQUE, costo as costo_di, docenti_della_voce,
+                     giornate_fuori_regola, ha_preferenze)
 
 TROVATO, IMPOSSIBILE, LIMITE_DI_TEMPO = 'trovato', 'impossibile', 'limite di tempo'
 NIENTE, TETTO = 'niente', 'tetto'   # altri due modi di scrivere le ore buche nei conti (oltre a OBBLIGO e PREFERENZA)
@@ -72,12 +73,13 @@ NIENTE, TETTO = 'niente', 'tetto'   # altri due modi di scrivere le ore buche ne
 class _Conti:
     """Il caso scritto come conti: il posto di ogni incognita, le righe delle regole, le incognite vietate."""
 
-    def __init__(self, scuola, buche=OBBLIGO):
+    def __init__(self, scuola, buche=OBBLIGO, materie=OBBLIGO):
         """PASSO 1: un posto (un numero, da 0) per ogni incognita. Prima tutte le x, poi le b, le c e le f.
         `buche` dice come si scrivono le ore buche dei docenti (regola 6): OBBLIGO (la regola intera, tassativa),
         NIENTE (non si chiede niente: vedi risolvi), TETTO (solo «mai piu' di tetto_buche in un giorno») o PREFERENZA
-        (il tetto, e la regola intera come preferenza: ogni giornata che non la rispetta costa 1)."""
-        self.buche = buche
+        (il tetto, e la regola intera come preferenza: ogni giornata che non la rispetta costa 1).
+        `materie` dice come si scrive il massimo di materie al giorno (regola 5): OBBLIGO, NIENTE o PREFERENZA."""
+        self.buche, self.materie = buche, materie
         self.pagate = []   # con PREFERENZA: il posto delle incognite «questa giornata non rispetta la regola»
         self.scuola = scuola
         self.G, self.O, self.C = len(scuola['giorni']), len(scuola['ore']), len(scuola['classi'])
@@ -154,13 +156,30 @@ class _Conti:
                 for h in range(O):
                     regola([(c(coppia, g, h), 1)] + [(x(v, g, h), -1) for v in sue]
                            + ([(x(v, g, h - 1), 1) for v in sue] if h else []), 0, 1)
-        # regola 5: in un giorno il docente comincia, in tutte le sue classi, al massimo tante volte
-        for t in range(T):
-            sue = [coppia for coppia in self.coppie if coppia[0] == t]
-            if len(sue) > self.scuola['classi_al_giorno']:   # (con poche classi in tutto non puo' superarle)
-                for g in range(G):
-                    regola([(c(coppia, g, h), 1) for coppia in sue for h in range(O)],
-                           0, self.scuola['classi_al_giorno'])
+        # regola 5: in un giorno il docente insegna al massimo `massime` materie diverse. Per ogni sua materia e
+        # giorno un'incognita z, «quel giorno la insegna»: vale almeno quanto ogni sua lezione di quella materia; e
+        # la somma delle z del giorno non supera il massimo. Come preferenza: un'incognita «pagata» per docente e
+        # giorno, che se vale 1 lascia superare il massimo. (Solo per chi ha piu' materie del massimo.)
+        massime = self.scuola['materie_al_giorno']
+        for t in range(T if self.materie != NIENTE else 0):
+            voci_di = {}   # la materia -> le sue voci di quella materia
+            for v in voci_del_docente[t]:
+                voci_di.setdefault(self.voci[v][4], []).append(v)
+            if len(voci_di) <= massime:
+                continue
+            for g in range(G):
+                insegna = []
+                for _, sue in sorted(voci_di.items()):
+                    z = self.incognite
+                    self.incognite += 1
+                    insegna.append((z, 1))
+                    for h in range(O):
+                        regola([(x(v, g, h), 1) for v in sue] + [(z, -1)], -1, 0)
+                if self.materie == PREFERENZA:
+                    insegna.append((self.incognite, -(len(voci_di) - massime)))
+                    self.pagate.append(self.incognite)
+                    self.incognite += 1
+                regola(insegna, -len(voci_di), massime)
         # regola 6, le ore di lezione di un docente in un giorno, in tutte le classi: al massimo `lezioni`. E regola 3,
         # il giorno libero qualunque, nella stessa riga: se f dice che il giorno e' libero, le lezioni sono zero
         # (lezioni del giorno + lezioni * f <= lezioni), e di giorni liberi il docente ne segna uno solo.
@@ -308,48 +327,66 @@ def _chiedi(conti, tempo):
     return TROVATO, conti.orario(r.x), r.status == 0  # passo 5 (con una preferenza: anche il migliore trovato finora)
 
 
+def _modi(scuola, come):
+    """Come scrivere nei conti le due regole che una scuola puo' avere come preferenza (ore buche, materie al giorno):
+    ritorna (il modo delle ore buche, il modo delle materie). `come`:
+    - 'fisse': solo quello che e' tassativo. Una regola che e' una preferenza non si chiede (delle ore buche resta
+      il tetto);
+    - 'tutte': tutte come obbligo, anche le preferenze;
+    - 'costo': gli obblighi come obbligo, le preferenze come preferenza, con il loro costo."""
+    buche, materie = scuola['ore_buche'] == PREFERENZA, scuola['max_materie'] == PREFERENZA
+    if come == 'fisse':
+        return (TETTO if buche else OBBLIGO), (NIENTE if materie else OBBLIGO)
+    if come == 'tutte':
+        return OBBLIGO, OBBLIGO
+    return (PREFERENZA if buche else OBBLIGO), (PREFERENZA if materie else OBBLIGO)
+
+
 def risolvi(scuola, tempo=300, intanto=None):
     """Cerca un orario per la scuola (scuola.py), in al massimo `tempo` secondi. Ritorna (esito, orario, aule,
     secondi, ottimo): l'esito e' TROVATO, IMPOSSIBILE (dimostrato: un orario non esiste) o LIMITE_DI_TEMPO; l'orario,
     se c'e', ha una voce per cella (-1: ora buca) e `aule` l'aula di ogni cella (-1: ora buca); `ottimo` dice, quando
-    le ore buche sono una preferenza, che e' dimostrato che non si puo' fare meglio. `intanto`, se c'e', e' chiamata
+    la scuola ha delle preferenze, che e' dimostrato che non si puo' fare meglio. `intanto`, se c'e', e' chiamata
     con (orario, aule) appena c'e' un primo orario, prima di provare a migliorarlo.
 
-    Sempre in due tempi, perche' la regola sulle ore buche dei docenti e' quella che pesa di piu':
+    Sempre in piu' tempi, perche' la regola sulle ore buche dei docenti e' quella che pesa di piu':
 
-    Ore buche come OBBLIGO.
-    A. prima senza quella regola. Se gia' cosi' un orario non esiste, non esiste nemmeno con una regola in piu': e'
-       gia' la risposta. Se l'orario trovato la rispetta per caso, e' gia' la risposta.
+    Senza preferenze (tutte le regole sono obblighi).
+    A. prima senza la regola sulle ore buche. Se gia' cosi' un orario non esiste, non esiste nemmeno con una regola
+       in piu': e' gia' la risposta. Se l'orario trovato la rispetta per caso, e' gia' la risposta.
     B. altrimenti da capo, con tutte le regole.
 
-    Ore buche come PREFERENZA.
-    A. prima un orario qualunque che rispetti le regole tassative (per le ore buche, solo il tetto): arriva presto, e
-       dice subito se il caso e' impossibile. Se non ha giornate fuori regola e' gia' il migliore.
-    B. poi, con meta' del tempo che resta, la regola intera come obbligo: se un orario cosi' c'e', non paga niente ed
+    Con delle preferenze (le ore buche, il massimo di materie al giorno, o tutte e due).
+    A. prima un orario qualunque che rispetti le regole tassative: arriva presto, e dice subito se il caso e'
+       impossibile. Se rispetta anche le preferenze e' gia' il migliore.
+    B. poi, con meta' del tempo che resta, tutte le regole come obbligo: se un orario cosi' c'e', non paga niente ed
        e' il migliore. (Cercare «uno che rispetta tutto» e' molto piu' veloce che cercare «il migliore».)
-    C. se non c'e' o non si e' trovato: nel tempo che resta, l'orario con meno giornate fuori regola. Si tiene il
-       migliore tra quelli trovati."""
+    C. se non c'e' o non si e' trovato: nel tempo che resta, l'orario che costa meno (meno giornate di docente fuori
+       da una preferenza). Si tiene il migliore tra quelli trovati."""
     partenza = time.time()
-    preferenza = scuola['ore_buche'] == PREFERENZA
-    conti = _Conti(scuola, TETTO if preferenza else NIENTE)
-    esito, orario, _ = _chiedi(conti, tempo)                                                # A
-    costo = len(giornate_fuori_regola(scuola, orario)[0]) if orario else None
-    ottimo = costo == 0 or not preferenza
-    if orario and costo and preferenza:
-        if intanto:
-            intanto(orario, conti.aule(orario))
-        resta = tempo - (time.time() - partenza)
-        _, perfetto, _ = _chiedi(_Conti(scuola, OBBLIGO), resta / 2)                        # B
-        if perfetto:
-            orario, ottimo = perfetto, True
-        else:
-            _, meglio, finito = _chiedi(_Conti(scuola, PREFERENZA), tempo - (time.time() - partenza))   # C
-            if meglio and len(giornate_fuori_regola(scuola, meglio)[0]) <= costo:
-                orario = meglio
-            ottimo = finito and meglio is not None
-    elif orario and costo:
-        esito, orario, _ = _chiedi(_Conti(scuola, OBBLIGO), tempo - (time.time() - partenza))       # B
-        ottimo = True
+    resta = lambda: tempo - (time.time() - partenza)
+    conti = _Conti(scuola)   # (per le aule dell'orario trovato: non dipendono da come si scrivono le regole)
+    if not ha_preferenze(scuola):
+        esito, orario, _ = _chiedi(_Conti(scuola, NIENTE, OBBLIGO), tempo)                  # A
+        if orario and giornate_fuori_regola(scuola, orario)[0]:
+            esito, orario, _ = _chiedi(_Conti(scuola, OBBLIGO, OBBLIGO), resta())           # B
+        return esito, orario, conti.aule(orario) if orario else None, time.time() - partenza, bool(orario)
+    esito, orario, _ = _chiedi(_Conti(scuola, *_modi(scuola, 'fisse')), tempo)              # A
+    ottimo = False
+    if orario:
+        costo = costo_di(scuola, orario)
+        ottimo = costo == 0
+        if costo:
+            if intanto:
+                intanto(orario, conti.aule(orario))
+            _, perfetto, _ = _chiedi(_Conti(scuola, *_modi(scuola, 'tutte')), resta() / 2)  # B
+            if perfetto:
+                orario, ottimo = perfetto, True
+            else:
+                _, meglio, finito = _chiedi(_Conti(scuola, *_modi(scuola, 'costo')), resta())   # C
+                if meglio and costo_di(scuola, meglio) <= costo:
+                    orario = meglio
+                ottimo = finito and meglio is not None
     aule = conti.aule(orario) if orario else None                                           # passo 6
     return esito, orario, aule, time.time() - partenza, bool(orario) and ottimo
 
@@ -359,8 +396,8 @@ def accetta(scuola, orario):
     valori dell'orario e si chiede al risolutore se il resto si puo' completare. Ritorna (accettato, costo): con le
     ore buche come preferenza si guardano le regole tassative, e il costo e' quello che i conti danno all'orario
     (None se non e' accettato, o se le ore buche sono un obbligo)."""
-    preferenza = scuola['ore_buche'] == PREFERENZA
-    conti = _Conti(scuola, PREFERENZA if preferenza else OBBLIGO)
+    preferenza = ha_preferenze(scuola)
+    conti = _Conti(scuola, *_modi(scuola, 'costo'))
     tabella, minimi, massimi = conti.regole()
     massimo = conti.vietate()
     fisso = np.zeros(conti.incognite)
@@ -387,5 +424,5 @@ def possibile(scuola, tempo=15):
     """Un orario per questa scuola esiste? Si guardano solo le regole tassative (le ore buche come preferenza: il
     tetto). Ritorna True (c'e': ne ha trovato uno), False (dimostrato: non esiste) o None (non si sa: tempo finito).
     Serve al sito, per non creare scuole a caso senza orario; di solito risponde in un secondo."""
-    esito, _, _ = _chiedi(_Conti(scuola, TETTO if scuola['ore_buche'] == PREFERENZA else OBBLIGO), tempo)
+    esito, _, _ = _chiedi(_Conti(scuola, *_modi(scuola, 'fisse')), tempo)
     return {TROVATO: True, IMPOSSIBILE: False}.get(esito)

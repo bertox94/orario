@@ -25,7 +25,11 @@ LE REGOLE DI UN ORARIO (le controlla verifica.py; esatto.py le scrive come conti
    un giorno senza lezioni, uno qualunque;
 4. IN UNA CLASSE: in una classe, in un giorno, un docente fa al massimo ORE_DI_SEGUITO ore, e le fa di seguito, senza
    buchi (contando insieme tutte le sue voci li': da solo, in coppia, di tutte le sue materie);
-5. LE CLASSI: in un giorno un docente insegna in al massimo CLASSI_AL_GIORNO classi;
+5. LE MATERIE: in un giorno un docente insegna al massimo MATERIE_AL_GIORNO materie diverse, in tutte le sue classi
+   insieme. Puo' essere un OBBLIGO o una PREFERENZA (la scuola lo dice in "max_materie"; se non lo dice e' una
+   preferenza): come preferenza ogni giornata di un docente con piu' materie si puo' fare, ma «costa» (vedi
+   giornate_con_troppe_materie). (Fino al 30 novembre 2026 la regola 5 era «al massimo 3 classi al giorno»,
+   sempre tassativa: cambiata su richiesta di Alb.)
 6. LA GIORNATA DEL DOCENTE: in un giorno un docente insegna al massimo LEZIONI_AL_GIORNO ore, in tutte le sue classi
    insieme. Le sue ore buche (ore senza lezione tra la sua prima e la sua ultima lezione del giorno: quelle prima
    della prima e dopo l'ultima non contano) dipendono da quante ore insegna quel giorno: con meno di
@@ -44,8 +48,8 @@ richiesta di Alb; gli orari non cambiano.)
 
 LA SCUOLA e' un dizionario:
     {"giorni": [nomi], "ore": [nomi], "classi": [nomi], "obbligatorie": N,
-     "ore_di_seguito": 3, "classi_al_giorno": 3, "buche_al_giorno": 1, "ore_per_una_buca": 4, "tetto_buche": 2,
-     "ore_buche": "preferenza" | "obbligo",
+     "ore_di_seguito": 3, "materie_al_giorno": 4, "buche_al_giorno": 1, "ore_per_una_buca": 4, "tetto_buche": 2,
+     "ore_buche": "preferenza" | "obbligo", "max_materie": "preferenza" | "obbligo",
      "lezioni_al_giorno": 5,
      "docenti": [[nome, ingresso, uscita, giorno libero], ...],     giorno libero: un giorno, o QUALUNQUE
      "materie": [[nome, tipo di aula], ...], "aule": [[nome, tipo], ...],
@@ -60,6 +64,8 @@ IL FILE DI UN CASO: testo, una riga per cosa, con i campi separati da TAB (le ri
     ore  08  09  ...                 i nomi delle ore
     obbligatorie  5                  quante prime ore hanno sempre lezione
     ore_buche  preferenza            le ore buche dei docenti: «preferenza» (anche se la riga manca) od «obbligo»
+    max_materie  preferenza          il massimo di materie al giorno per docente: «preferenza» (anche se la riga
+                                     manca) od «obbligo»
     materia  NOME  TIPO              il tipo di aula che la materia chiede
     aula  NOME  TIPO
     docente  NOME  INGRESSO [USCITA [LIBERO]]
@@ -75,9 +81,11 @@ Per ogni materia usata in una lezione ci deve essere almeno un'aula del suo tipo
 MAX_GIORNI, MAX_ORE, MAX_CLASSI, MAX_DOCENTI, MAX_VOCI, MAX_NOME = 7, 10, 120, 250, 4000, 47
 MAX_MATERIE, MAX_AULE = 60, 300
 # le regole della giornata di un docente: ore di seguito in una classe, classi, ore buche, ore di lezione in tutto
-ORE_DI_SEGUITO, CLASSI_AL_GIORNO, BUCHE_AL_GIORNO, ORE_PER_UNA_BUCA, LEZIONI_AL_GIORNO = 3, 3, 1, 4, 5
+ORE_DI_SEGUITO, MATERIE_AL_GIORNO, BUCHE_AL_GIORNO, ORE_PER_UNA_BUCA, LEZIONI_AL_GIORNO = 3, 4, 1, 4, 5
 TETTO_BUCHE = 2   # quando le ore buche sono una preferenza: quante al massimo in un giorno, in ogni caso
-PREFERENZA, OBBLIGO = 'preferenza', 'obbligo'   # i due modi della regola sulle ore buche dei docenti
+PREFERENZA, OBBLIGO = 'preferenza', 'obbligo'   # i due modi in cui puo' valere una regola che la scuola puo' allentare
+# le regole che una scuola puo' avere come preferenza: la voce della scuola che lo dice
+ALLENTABILI = ('ore_buche', 'max_materie')
 BUCA = -1   # in una cella dell'orario: l'ora buca
 QUALUNQUE = -2   # il giorno libero di un docente, quando non e' un giorno preciso: lo sceglie il programma
 
@@ -116,6 +124,30 @@ def giornate_fuori_regola(scuola, orario):
     return fuori, len(ore)
 
 
+def giornate_con_troppe_materie(scuola, orario):
+    """Le giornate di un docente con piu' materie di MATERIE_AL_GIORNO (regola 5): l'elenco di (docente, giorno,
+    quante materie). Quando la regola e' una preferenza, ognuna costa 1."""
+    O, C = len(scuola['ore']), len(scuola['classi'])
+    materie = {}   # (docente, giorno) -> le materie che insegna
+    for cella, v in enumerate(orario):
+        if v >= 0:
+            for t in docenti_della_voce(scuola['voci'][v]):
+                materie.setdefault((t, cella // C // O), set()).add(scuola['voci'][v][4])
+    return [(t, g, len(sue)) for (t, g), sue in sorted(materie.items()) if len(sue) > scuola['materie_al_giorno']]
+
+
+def ha_preferenze(scuola):
+    """La scuola ha almeno una regola come preferenza: allora un orario ha un costo, e si cerca quello che costa meno."""
+    return any(scuola[voce] == PREFERENZA for voce in ALLENTABILI)
+
+
+def costo(scuola, orario):
+    """Quanto costa un orario: le giornate di docente che non rispettano una regola che la scuola ha come preferenza
+    (una giornata che ne viola due conta due). Zero: l'orario rispetta anche tutte le preferenze."""
+    return (len(giornate_fuori_regola(scuola, orario)[0]) if scuola['ore_buche'] == PREFERENZA else 0) + \
+           (len(giornate_con_troppe_materie(scuola, orario)) if scuola['max_materie'] == PREFERENZA else 0)
+
+
 def docenti_della_voce(voce):
     """I docenti di una voce: uno, o i due della coppia."""
     return [t for t in voce[1:3] if t >= 0]
@@ -147,7 +179,7 @@ def leggi_testo(testo, nome='il caso'):
     """La scuola scritta in un testo (il contenuto di un file di un caso). ValueError, con il motivo, se non e'
     scritto bene; `nome` serve solo ai messaggi."""
     giorni, ore, classi, docenti, ingresso, obbligatorie = [], [], [], [], [], 0
-    ore_buche = PREFERENZA
+    ore_buche = max_materie = PREFERENZA
     uscita, libero = [], []   # (l'uscita None: fino alla fine; il giorno libero ancora come e' scritto)
     materie, tipo_materia, aule, tipo_aula = [], [], [], []
     voci = {}   # (classe, docente, codocente, materia) -> ore
@@ -167,6 +199,8 @@ def leggi_testo(testo, nome='il caso'):
                 obbligatorie, ok = int(campi[1]), True
             elif cosa == 'ore_buche' and n == 2:
                 ore_buche, ok = campi[1], campi[1] in (PREFERENZA, OBBLIGO)
+            elif cosa == 'max_materie' and n == 2:
+                max_materie, ok = campi[1], campi[1] in (PREFERENZA, OBBLIGO)
             elif cosa in ('materia', 'aula') and n == 3:
                 # una materia o un'aula, con il suo tipo (ridichiararla cambia il tipo)
                 nomi, tipi, massimo = (materie, tipo_materia, MAX_MATERIE) if cosa == 'materia' else \
@@ -228,9 +262,9 @@ def leggi_testo(testo, nome='il caso'):
 
     # PASSO 3: la scuola, con le voci in ordine di classe, docente, codocente, materia
     return {'giorni': giorni, 'ore': ore, 'classi': classi, 'obbligatorie': max(0, min(obbligatorie, len(ore))),
-            'ore_di_seguito': ORE_DI_SEGUITO, 'classi_al_giorno': CLASSI_AL_GIORNO, 'buche_al_giorno': BUCHE_AL_GIORNO,
+            'ore_di_seguito': ORE_DI_SEGUITO, 'materie_al_giorno': MATERIE_AL_GIORNO, 'buche_al_giorno': BUCHE_AL_GIORNO,
             'ore_per_una_buca': ORE_PER_UNA_BUCA, 'lezioni_al_giorno': LEZIONI_AL_GIORNO,
-            'tetto_buche': TETTO_BUCHE, 'ore_buche': ore_buche,
+            'tetto_buche': TETTO_BUCHE, 'ore_buche': ore_buche, 'max_materie': max_materie,
             'docenti': [[docente, ingresso[t], uscita[t], libero[t]] for t, docente in enumerate(docenti)],
             'materie': [list(x) for x in zip(materie, tipo_materia)], 'aule': [list(x) for x in zip(aule, tipo_aula)],
             'voci': [[k, a, b, quante, m] for (k, a, b, m), quante in sorted(voci.items())]}
@@ -240,7 +274,7 @@ def scrivi(scuola):
     """Il contrario di leggi_testo: il testo del caso di una scuola. Rileggendolo si ottiene la stessa scuola."""
     giorni, docenti = scuola['giorni'], scuola['docenti']
     righe = ['giorni\t' + '\t'.join(giorni), 'ore\t' + '\t'.join(scuola['ore']), 'obbligatorie\t%d' % scuola['obbligatorie'],
-             'ore_buche\t%s' % scuola['ore_buche']]
+             'ore_buche\t%s' % scuola['ore_buche'], 'max_materie\t%s' % scuola['max_materie']]
     righe += ['materia\t%s\t%s' % tuple(m) for m in scuola['materie']]
     righe += ['aula\t%s\t%s' % tuple(a) for a in scuola['aule']]
     for nome, ingresso, uscita, libero in docenti:
