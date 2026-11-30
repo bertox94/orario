@@ -80,7 +80,7 @@ button.piccolo { padding: 3px 12px; font-size: 13px; }
 .esito-limite-di-tempo, .esito-limite-di-nodi, .esito-in-corso, .tardi { color: var(--avviso); background: var(--avviso-chiaro); }
 .esito-impossibile, .esito-contraddizione, .esito-fallito, .esito-non-valido, .esito-non-riuscito, .esito-non-generato, .esito-fermata, .esito-interrotta {
   color: var(--male); background: var(--male-chiaro); }
-.esito-mai-eseguito, .esito-non-installato { color: var(--tenue); }
+.esito-mai-eseguito, .esito-non-installato, .esito-fermato { color: var(--tenue); }
 .tardi { font-weight: 400; font-size: 13px; padding: 1px 8px; }
 summary .esito { font-family: var(--scritto); font-size: 13px; padding: 1px 10px; margin-left: 6px; }
 

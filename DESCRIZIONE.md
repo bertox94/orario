@@ -84,8 +84,8 @@ Le regole di un orario valido:
 4. **In una classe.** In una classe, in un giorno, un docente fa al massimo **3** ore (`ORE_DI_SEGUITO`), e le fa
    di seguito, senza buchi. Si contano insieme tutte le sue voci lì: da solo, in coppia, di tutte le sue materie.
 5. **Le materie.** In un giorno un docente insegna al massimo **4** materie diverse (`MATERIE_AL_GIORNO`), in tutte
-   le sue classi insieme. Può essere un obbligo o, se non si dice altro, una **preferenza** (capitolo 24). (Fino al
-   30 novembre 2026 la regola 5 era «al massimo 3 classi al giorno», sempre tassativa: cambiata su richiesta di Alb.)
+   le sue classi insieme. (Fino al 30 novembre 2026 la regola 5 era «al massimo 3 classi al giorno»: cambiata su
+   richiesta di Alb.)
 6. **La giornata del docente.** In un giorno un docente insegna al massimo **5** ore (`LEZIONI_AL_GIORNO`), in tutte
    le sue classi insieme. Le sue ore buche (ore senza lezione tra la sua prima e la sua ultima lezione del giorno:
    quelle prima della prima e dopo l'ultima non contano) dipendono da quante ore insegna quel giorno: fino a 3 ore,
@@ -110,7 +110,7 @@ Una scuola, nel programma e nello stato, è scritta così:
 ```
 {"giorni": [nomi], "ore": [nomi], "classi": [nomi], "obbligatorie": N,
  "ore_di_seguito": 3, "materie_al_giorno": 4, "buche_al_giorno": 1, "ore_per_una_buca": 4, "tetto_buche": 2,
- "ore_buche": "preferenza" | "obbligo", "max_materie": "preferenza" | "obbligo", "entrata": "preferenza" | "obbligo", "uscita": "preferenza" | "obbligo",
+ "ore_buche": "preferenza" | "obbligo", "entrata": "preferenza" | "obbligo", "uscita": "preferenza" | "obbligo",
  "lezioni_al_giorno": 5,
  "docenti": [[nome, ingresso, uscita, giorno libero], ...],
  "materie": [[nome, tipo di aula], ...], "aule": [[nome, tipo], ...],
@@ -144,8 +144,6 @@ lezione	C01	2	Scienze	Sirius	Zelda
 - `obbligatorie N`: le prime N ore di ogni giorno hanno sempre lezione (ridotto tra 0 e il numero di ore).
 - `entrata preferenza` oppure `entrata obbligo`: come vale l'ora di entrata dei docenti (capitolo 24). Se la riga
   manca: preferenza. Lo stesso per `uscita`.
-- `max_materie preferenza` oppure `max_materie obbligo`: come vale il massimo di materie al giorno (capitolo 24).
-  Se la riga manca: preferenza.
 - `ore_buche preferenza` oppure `ore_buche obbligo`: come vale la regola sulle ore buche dei docenti (capitolo 22).
   Se la riga manca: preferenza. Il generatore dei casi casuali non la scrive.
 - `docente NOME INGRESSO [USCITA [LIBERO]]`: ingresso e uscita sono indici di ore (ingresso 0 = dalla prima; senza
@@ -264,7 +262,7 @@ dimostra che non esiste.
 | 2. Una classe per volta | per ogni docente e ora: la somma delle x delle sue voci è al massimo 1 |
 | 3. A scuola | le x di una voce hanno massimo 0 prima dell'ingresso dei suoi docenti, dalla loro uscita in poi (per una coppia: l'ingresso di chi entra dopo, l'uscita di chi esce prima) e nel giorno libero preciso di uno di loro. Giorno libero qualunque: la somma delle f del docente nella settimana fa 1 (ne segna uno solo), e per ogni giorno `(lezioni del giorno) + 5 × f[t, g] ≤ 5`: è la riga delle ore di lezione della regola 6, con f in più. (Una riga per giorno invece di una per ora: sono meno righe, e su 480 casi il risolutore non va peggio: 55 al limite di tempo contro 58.) |
 | 4. In una classe | **al massimo 3 ore**: per ogni docente, classe e giorno: la somma delle x è al massimo 3. **Di seguito**: `c[h] ≥ (somma delle x in h) − (somma delle x in h − 1)`, e in un giorno la somma delle c è al massimo 1 |
-| 5. Le materie | per ogni docente, sua materia e giorno un'incognita z («quel giorno la insegna»): in ogni ora, la somma delle x delle sue voci di quella materia è al massimo z; e per ogni giorno la somma delle z è al massimo 4. Come preferenza, nella riga della somma entra un'incognita «pagata» che, se vale 1, lascia superare il 4. Si scrive solo per i docenti che hanno più di 4 materie. |
+| 5. Le materie | per ogni docente, sua materia e giorno un'incognita z («quel giorno la insegna»): in ogni ora, la somma delle x delle sue voci di quella materia è al massimo z; e per ogni giorno la somma delle z è al massimo 4. Si scrive solo per i docenti che hanno più di 4 materie. |
 | 6. La giornata del docente | **al massimo 5 ore di lezione**: per ogni docente e giorno: la somma delle x delle sue voci è al massimo 5 (per chi ha un giorno libero qualunque, più `5 × f`: vedi la regola 3). **Le ore buche**, tre richieste, per ogni docente e giorno. *Mai più di 1*: per ogni coppia di ore a < b con in mezzo più di 1 ora: `(lezioni in mezzo) ≥ (ore in mezzo − 1) × (lezione in a + lezione in b − 1)`. *Un buco solo con almeno 4 lezioni*: per ogni coppia a < b con almeno un'ora in mezzo: `(lezioni nelle ore fuori da a…b) + 3 × (lezioni in mezzo) ≥ 2 × (lezione in a + lezione in b − 1)`, cioè: se ha lezione in a e in b e in mezzo nessuna, quel giorno deve averne almeno altre due. *Con 5 ore la pausa*: in 5 ore di seguito le lezioni sono al massimo 4. «Lezione in h» è la somma delle x delle voci del docente in quell'ora. Con 6 ore sono 18 righe per docente e giorno; non servono incognite in più. Controllato su tutte le giornate possibili (da 4 a 8 ore): le righe accettano esattamente quelle consentite. |
 | 7. La giornata della classe | **le prime ore hanno lezione**: b ha massimo 0 nelle ore obbligatorie. **Dopo la buca solo buche**: `b[h + 1] ≥ b[h]` |
 | 8. Le aule | per ogni tipo di aula e ogni ora: la somma delle x delle voci che chiedono quel tipo è al massimo il numero delle aule di quel tipo. Si scrive solo se le classi che hanno voci di quel tipo sono più delle aule. |
@@ -910,26 +908,34 @@ cui da 8 a 60 solo quella), nessun disaccordo; circa 6 minuti. CP-SAT vero lo pr
 
 ## 24. Le regole che una scuola può avere come preferenza
 
-(30 novembre 2026, richiesta di Alb.) Quattro regole si possono avere come **fisse** o come **preferenze**, scuola per
+(30 novembre 2026, richiesta di Alb.) Tre regole si possono avere come **fisse** o come **preferenze**, scuola per
 scuola (sezione «Regole» della pagina della scuola, «Fissa o preferenza»; nel file del caso le righe `entrata`,
-`uscita`, `max_materie` e `ore_buche`). Se non si dice niente sono preferenze, quindi lo sono in tutti i casi casuali.
+`uscita` e `ore_buche`). (Per qualche ora, il 30 novembre, lo è stata anche la regola 5 sulle materie: su richiesta
+di Alb è tornata sempre fissa.) Se non si dice niente sono preferenze, quindi lo sono in tutti i casi casuali.
 
 | Regola | Voce | Come fissa | Come preferenza |
 |---|---|---|---|
 | 3. L'ora di entrata dei docenti | `entrata` | prima della sua entrata un docente non ha lezione | può averla: ogni giornata in cui succede costa 1 |
 | 3. L'ora di uscita dei docenti | `uscita` | dalla sua uscita in poi un docente non ha lezione | può averla: ogni giornata in cui succede costa 1 |
-| 5. Al massimo 4 materie diverse al giorno per docente | `max_materie` | un orario che la viola non vale | nessun limite tassativo |
 | 6. Le ore buche dei docenti (capitolo 22) | `ore_buche` | un orario che la viola non vale | tassativo solo il tetto di 2 al giorno |
 
 **Il costo** di un orario è il numero di giornate di docente che non rispettano una preferenza (`scuola.costo`; una
 giornata che ne viola due conta due). Tutte pesano uguale. Si cerca l'orario che costa meno; a costo zero rispetta
 anche tutte le preferenze. Tutto il resto del capitolo 22 (i tre tempi di HiGHS, la staffetta, «ottimo», le pagine)
 vale per il costo così contato: HiGHS cerca prima un orario con le sole regole fisse, poi con tutte come obbligo, poi
-quello che costa meno; CP-SAT ha un'incognita «pagata» per docente e giorno anche per le materie.
+quello che costa meno; CP-SAT ha un'incognita «pagata» per docente e giorno per ogni preferenza.
+
+**La staffetta, completata** (30 novembre 2026, richiesta di Alb). Due cose in più rispetto al capitolo 22:
+- ogni orario di HiGHS che costa meno di quello che CP-SAT ha in mano gli viene passato, non solo il primo: CP-SAT
+  si ferma e riparte da quello (`cpsat.risolvi`, che tiene sempre il migliore orario trovato). In pratica HiGHS
+  manda due orari, il primo e quello finale: mentre cerca non ne dà altri;
+- quando c'è un orario di cui è dimostrato che meglio non si può (costa zero, oppure un metodo ha dimostrato il
+  minimo), il metodo che sta ancora cercando viene fermato: il suo esito è «fermato», e la prova finisce subito
+  invece di usare tutto il tempo. Nei conteggi dei test «fermato» non è una risposta certa di quel metodo.
 
 **La verifica** dà in `preferenze`: `fuori` (il costo), `giornate`, ed `elenco`, una voce per preferenza con la
 regola in parole, quante giornate non la rispettano e le prime 30. La pagina della prova mostra una riga per
-preferenza; nelle regole fisse non compare la regola 5 quando è una preferenza.
+preferenza.
 
 **L'entrata al più tardi alla terza ora** (30 novembre 2026, richiesta di Alb). Un docente entra al più tardi alla
 terza ora (`INGRESSO_MASSIMO`, indice 2): un caso con un'entrata più tarda non si legge, nella pagina della scuola
@@ -957,13 +963,13 @@ scelta vale per tutti i docenti della scuola insieme.
 HiGHS, a ridurre questo costo, è lento (seme 1, 5 classi, con ritardi: 63 giornate fuori dopo 20 secondi): il primo
 orario lo fa senza guardare l'entrata. Quanto lo migliora CP-SAT lo misurano i test su GitHub.
 
-**La regola 5 nuova.** «Al massimo 4 materie al giorno» ha preso il posto di «al massimo 3 classi al giorno». Lega
-molto meno: nei casi casuali solo un docente su trenta ha più di quattro materie. Tolta la regola delle 3 classi,
+**La regola 5 nuova.** «Al massimo 4 materie al giorno» ha preso il posto di «al massimo 3 classi al giorno», ed è
+sempre fissa. Lega molto meno: nei casi casuali solo un docente su trenta ha più di quattro materie. Tolta la regola delle 3 classi,
 gli orari si trovano molto più in fretta: il caso seme 1, 5 classi, senza ritardi, che con le 3 classi restava a 22
 giornate fuori dalla preferenza dopo 30 secondi, ora arriva a zero in mezzo secondo. I risultati dei test cambiano
 tutti con questo commit.
 
-**Nei test delle regole** (capitolo 23) le scuole provate «come obbligo» hanno tutte e due le regole fisse, e il
+**Nei test delle regole** (capitolo 23) le scuole provate «come obbligo» hanno tutte le regole fisse, e il
 massimo di materie abbassato da 4 a 2, così che la regola stringa e un orario rovinato la possa violare. Tra i modi
 di rovinare un orario ce n'è uno fatto per lei: scambiare due lezioni della stessa classe e dello stesso docente ma
 di materie diverse (cambia solo quali materie il docente insegna in quei giorni). Misurato qui con HiGHS: 570

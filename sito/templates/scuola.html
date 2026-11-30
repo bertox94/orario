@@ -58,7 +58,7 @@
 <script>
 // ---- i dati ----
 // Quelli di sito/scuole.py, con i nomi scritti per esteso:
-//   giorni, ore, obbligatorie, ore_buche, max_materie, entrata e uscita (preferenza | obbligo), materie [nome, tipo di aula], aule [nome, tipo],
+//   giorni, ore, obbligatorie, ore_buche, entrata e uscita (preferenza | obbligo), materie [nome, tipo di aula], aule [nome, tipo],
 //   docenti [nome, ingresso, uscita, giorno libero], lezioni [classe, materia, docente, codocente o '', ore]
 // La pagina li tiene qui, li cambia a ogni campo modificato e li manda tutti insieme con «Salva».
 let dati = {{ s.dati|tojson }};
@@ -161,14 +161,14 @@ const SEZIONI = {
       const materie = `In un giorno un docente insegna al massimo ${R.materie_al_giorno} materie diverse.`;
       const entrata = 'Un docente non ha lezione prima della sua ora di entrata.';
       const uscita = 'Un docente non ha lezione dopo la sua ora di uscita.';
-      const scelte = [['entrata', 'L\'ora di entrata dei docenti', entrata], ['uscita', 'L\'ora di uscita dei docenti', uscita], ['max_materie', 'Il massimo di materie al giorno', materie], ['ore_buche', 'La regola sulle ore buche dei docenti', buche]];
+      const scelte = [['entrata', 'L\'ora di entrata dei docenti', entrata], ['uscita', 'L\'ora di uscita dei docenti', uscita], ['ore_buche', 'La regola sulle ore buche dei docenti', buche]];
       const fissa = voce => dati[voce] === 'obbligo';
       const fisse = [
         'Ogni lezione fa esattamente le sue ore la settimana, nella sua classe.',
         'Un docente è in una sola classe per volta.',
         `Un docente insegna solo quando è a scuola: ${fissa('entrata') ? 'non prima della sua entrata, ' : ''}${fissa('uscita') ? 'non dopo la sua uscita, ' : ''}non nel suo giorno libero. Ogni docente ha un giorno libero.`,
         `In una classe, in un giorno, un docente fa al massimo ${R.ore_di_seguito} ore, e le fa di seguito.`,
-        ...(fissa('max_materie') ? [materie] : []),
+        materie,
         `In un giorno un docente fa al massimo ${R.lezioni_al_giorno} ore di lezione.`,
         fissa('ore_buche') ? buche : `Un docente non ha mai più di ${R.tetto_buche} ore buche in un giorno.`,
         `In ogni classe le prime ${dati.obbligatorie} ore di ogni giorno hanno lezione, e dopo un'ora buca la classe quel giorno non ha più lezione.`,

@@ -19,7 +19,7 @@ lei. Il test cerca proprio questo disaccordo:
 Una regola per cui non si trova nemmeno un orario che viola solo lei non e' stata messa alla prova: e' un allarme.
 
 Meta' delle scuole si provano con tutte le regole come obbligo, meta' con quelle che una scuola puo' allentare (le
-ore buche, le materie al giorno, l'ora di ingresso, l'ora di uscita) come preferenza. Nelle prime il massimo di materie al giorno si abbassa da 4 a
+ore buche, l'ora di ingresso, l'ora di uscita) come preferenza. Nelle prime il massimo di materie al giorno si abbassa da 4 a
 MATERIE: cosi' la regola stringe, e un orario rovinato la puo' violare (con il massimo di 4 non succederebbe quasi
 mai: pochi docenti hanno piu' di quattro materie).
 
@@ -104,7 +104,7 @@ def esegui():
          'diversi': []}
     for numero, (seme, classi, ritardi) in enumerate(SCUOLE):
         modo = scuola.OBBLIGO if numero % 2 == 0 else scuola.PREFERENZA
-        s = dict(scuola.leggi_testo(genera.genera(seme, classi, bool(ritardi))), ore_buche=modo, max_materie=modo, entrata=modo, uscita=modo)
+        s = dict(scuola.leggi_testo(genera.genera(seme, classi, bool(ritardi))), ore_buche=modo, entrata=modo, uscita=modo)
         if modo == scuola.OBBLIGO:
             s['materie_al_giorno'] = MATERIE   # (il massimo di materie al giorno, abbassato: vedi in cima)
         _, giusto, *_ = esatto.risolvi(s, 60)

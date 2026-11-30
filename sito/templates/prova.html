@@ -110,7 +110,7 @@ function mostraMetodi(s) {
     `<tr><th>${esc(NOMI_METODI[nome] || nome)}</th><td>${etichetta(m.esito)}${m.verificato === false ? '<span class="male">non valido</span>' : ''}</td>` +
     `<td class="nota">${m.costo === undefined ? '' : m.costo === 0 ? 'tutte le preferenze rispettate' : numero(m.costo) + ' giornate fuori dalle preferenze' + (m.ottimo ? ' (il minimo)' : '')}</td>` +
     `<td class="num">${['in corso', 'non installato'].includes(m.esito) ? '' : m.secondi.toFixed(1).replace('.', ',') + ' s'}</td>` +
-    `<td class="nota">${[s.risolto_da === nome ? 'ha risposto per primo' : '', m.partito_da ? 'ripartito dall\'orario di ' + (NOMI_METODI[m.partito_da] || m.partito_da) : ''].filter(Boolean).join('; ')}</td></tr>`).join('') + '</tbody>';
+    `<td class="nota">${[s.risolto_da === nome ? 'ha risposto per primo' : '', m.esito === 'fermato' ? 'l\'altro aveva già l\'orario migliore possibile' : '', m.partito_da ? 'ripartito dall\'orario di ' + (NOMI_METODI[m.partito_da] || m.partito_da) : ''].filter(Boolean).join('; ')}</td></tr>`).join('') + '</tbody>';
 }
 
 // l'orario trovato, ricontrollato regola per regola (orario/verifica.py). Due gruppi: le regole fisse (rispettata o
@@ -123,7 +123,7 @@ function mostraVerifica(v) {
   box.innerHTML = `<p>${etichetta(v.ok ? 'verificato' : 'non valido')} L'orario trovato, ricontrollato da capo senza usare niente del metodo che lo ha fatto, ` +
     `${v.ok ? 'rispetta' : 'non rispetta'} tutte le regole${pr ? ' fisse' : ''}.</p>` +
     `<h3>Regole fisse</h3><table class="dati"><tbody>` +
-    v.controlli.filter(([regola]) => !regola.endsWith('(vedi sotto)')).map(([regola, ok, dove]) => `<tr><td class="${ok ? 'si' : 'no'}">${ok ? '✓' : '✗'}</td><td>${esc(regola)}</td>` +
+    v.controlli.map(([regola, ok, dove]) => `<tr><td class="${ok ? 'si' : 'no'}">${ok ? '✓' : '✗'}</td><td>${esc(regola)}</td>` +
       `<td class="nota">${esc(dove)}</td></tr>`).join('') + '</tbody></table>' +
     // le preferenze: per ognuna, in quante giornate di docente non e' rispettata (non rendono l'orario non valido)
     (pr ? '<h3>Preferenze</h3><table class="dati"><tbody>' + elenco.map(e =>

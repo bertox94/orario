@@ -13,15 +13,17 @@ Che cosa esce (lo «stato dei metodi», che finisce nello stato scritto da __mai
      "costo", "giornate", "ottimo": con le ore buche come preferenza (scuola.py): quante giornate di docente non
          rispettano la regola, su quante, e se e' dimostrato che meno di cosi' non si puo',
      "metodi": {nome: {"esito", "secondi", "verificato", "costo", "ottimo", "partito_da"}, ...}}
-Un metodo puo' anche risultare «non installato» (manca OR-Tools: si va avanti con l'altro) o «errore».
+Un metodo puo' anche risultare «non installato» (manca OR-Tools: si va avanti con l'altro), «errore», o «fermato»
+(l'altro aveva gia' l'orario migliore possibile).
 «Contraddizione»: uno ha trovato un orario valido e l'altro dice che non esiste. Uno dei due sbaglia: e' un allarme.
 
 Con le ore buche come preferenza un metodo puo' mandare un orario prima di aver finito (il primo che trova, e poi
 quelli migliori): l'orario si vede subito, mentre i metodi continuano a migliorarlo fino alla fine del tempo.
 
-La staffetta (29 novembre 2026, richiesta di Alb). Con la preferenza, il primo orario di HiGHS che ha ancora giornate
-fuori regola si passa a CP-SAT: se CP-SAT non ne ha ancora uno suo, riparte da quello (cpsat.py) e lo migliora; nei
-suoi dati c'e' allora "partito_da": "highs". Misurato su GitHub: HiGHS trova quasi sempre un primo orario, CP-SAT in
+La staffetta (29 novembre 2026, richiesta di Alb). Con delle preferenze, ogni orario di HiGHS che costa meno di quello
+che CP-SAT ha in mano (il primo, e poi quelli migliori: 30 novembre) si passa a CP-SAT, che riparte da quello
+(cpsat.py) e lo migliora; nei suoi dati c'e' allora "partito_da": "highs". E quando c'e' un orario di cui e'
+dimostrato che meglio non si puo', chi sta ancora cercando si ferma: il suo esito e' «fermato». Misurato su GitHub: HiGHS trova quasi sempre un primo orario, CP-SAT in
 94 casi su 480 in 30 secondi nessuno, ma quando ne ha uno lo porta a zero giornate fuori regola piu' spesso.
 """
 import importlib.util
@@ -34,6 +36,7 @@ from . import verifica
 from .scuola import ha_preferenze
 
 TROVATO, IMPOSSIBILE, LIMITE_DI_TEMPO, CONTRADDIZIONE = 'trovato', 'impossibile', 'limite di tempo', 'contraddizione'
+FERMATO = 'fermato'   # un metodo fermato perche' l'altro aveva gia' l'orario migliore possibile
 # i metodi, nell'ordine in cui si mostrano: il nome breve, come si scrive, il modulo, e il pacchetto che gli serve
 METODI = (('highs', 'HiGHS', 'esatto', 'scipy'), ('cpsat', 'CP-SAT', 'cpsat', 'ortools'))
 
@@ -117,11 +120,20 @@ def risolvi(scuola, tempo=300, a_ogni_passo=None):
                     stato.update(trovato_a=adesso, trovato_da=nome)
             elif 'orario' not in stato:
                 stato.update(orario=orario, aule=aule, verifica=controllo)   # (un orario non valido: si deve vedere)
-            # la staffetta: il primo orario valido di HiGHS, se ha giornate fuori regola, va a CP-SAT (una volta sola)
-            if nome == 'highs' and staffetta is not None and controllo['ok'] and costo and 'cpsat' in attesi:
+            # la staffetta: ogni orario valido di HiGHS che costa meno di quello che CP-SAT ha in mano va a CP-SAT,
+            # che riparte da li' (cpsat.py)
+            if nome == 'highs' and staffetta is not None and controllo['ok'] and costo and 'cpsat' in attesi \
+                    and costo < stato['metodi']['cpsat'].get('costo', costo + 1):
                 staffetta.put(orario)
-                staffetta = None
         _tira_le_somme(stato, finito=not attesi, adesso=adesso)
+        # con delle preferenze: quando c'e' un orario di cui e' dimostrato che meglio non si puo' (costa zero, o un
+        # metodo lo ha dimostrato), chi sta ancora cercando si ferma: non ha piu' niente da trovare
+        if attesi and stato.get('ottimo') and stato['esito'] == TROVATO:
+            for altro in sorted(attesi):
+                processi[altro].terminate()
+                stato['metodi'][altro].update(esito=FERMATO, secondi=adesso)
+            attesi.clear()
+            _tira_le_somme(stato, finito=True, adesso=adesso)
         if a_ogni_passo and attesi:
             a_ogni_passo(stato)
     if not processi:

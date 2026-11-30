@@ -164,9 +164,8 @@ def modello(scuola, cp=cp_model):
                                     m.AddBoolOr([q[a].Not(), q[c].Not()])
                                 else:
                                     m.AddBoolOr([q[a].Not(), q[c].Not(), q[h]])
-            # regola 5: al massimo tante materie diverse nel giorno. z: quel giorno insegna quella materia. Come
-            # preferenza un'incognita «pagata», che se vale 1 lascia superare il massimo. (Solo per chi ha piu'
-            # materie del massimo.)
+            # regola 5: al massimo tante materie diverse nel giorno. z: quel giorno insegna quella materia.
+            # (Solo per chi ha piu' materie del massimo.)
             if len(materie_sue) > scuola['materie_al_giorno']:
                 insegna = []
                 for materia in materie_sue:
@@ -177,13 +176,7 @@ def modello(scuola, cp=cp_model):
                         m.AddMaxEquality(z, lezioni)
                         insegna.append(z)
                 if len(insegna) > scuola['materie_al_giorno']:
-                    if scuola['max_materie'] == PREFERENZA:
-                        paga = m.NewBoolVar('pm_%d_%d' % (t, g))
-                        pagate.append(paga)
-                        m.Add(sum(insegna) <= scuola['materie_al_giorno']
-                              + (len(insegna) - scuola['materie_al_giorno']) * paga)
-                    else:
-                        m.Add(sum(insegna) <= scuola['materie_al_giorno'])
+                    m.Add(sum(insegna) <= scuola['materie_al_giorno'])
         # regola 3, il giorno libero qualunque: almeno un giorno senza lezioni
         if docenti[t][3] == QUALUNQUE:
             m.Add(sum(giorni_di_lezione) <= G - 1)
@@ -207,30 +200,35 @@ def modello(scuola, cp=cp_model):
 
 
 class _A_ogni_orario(cp_model.CpSolverSolutionCallback):
-    """Quello che CP-SAT chiama ogni volta che trova un orario (con la preferenza: ogni volta che ne trova uno
-    migliore). Lo passa avanti, ma non piu' di una volta ogni due secondi dopo il primo. `trovati` conta gli orari."""
+    """Quello che CP-SAT chiama ogni volta che trova un orario (con delle preferenze: ogni volta che ne trova uno
+    migliore). Tiene il migliore trovato (`orario`, e `costo`: quanto costa), e lo passa avanti, ma non piu' di una
+    volta ogni due secondi dopo il primo."""
 
-    def __init__(self, passa):
+    def __init__(self, orario_da, quanto_costa, passa):
         cp_model.CpSolverSolutionCallback.__init__(self)
-        self.passa, self.ultima, self.trovati = passa, 0, 0
+        self.orario_da, self.quanto_costa, self.passa = orario_da, quanto_costa, passa
+        self.ultima, self.orario, self.costo = 0, None, None
 
     def on_solution_callback(self):
-        self.trovati += 1
+        self.orario = self.orario_da(self.Value)
+        self.costo = self.quanto_costa(self.orario)
         if self.passa and time.time() - self.ultima >= 2:
             self.ultima = time.time()
-            self.passa(self.Value)
+            self.passa(self.orario)
 
 
 def risolvi(scuola, tempo=300, intanto=None, fili=None, partenza_da=None, partito=None):
     """Come esatto.risolvi: ritorna (esito, orario, aule, secondi, ottimo), e chiama `intanto(orario, aule)` con gli
-    orari che trova strada facendo, quando le ore buche sono una preferenza. `fili`: quanti processori usa (se non e'
+    orari che trova strada facendo, quando la scuola ha delle preferenze. `fili`: quanti processori usa (se non e'
     detto: fino a quattro, lasciandone uno libero per l'altro metodo, che gira insieme a questo).
 
-    L'orario di partenza (solo con la preferenza). `partenza_da` e' una coda da cui puo' arrivare, a ricerca gia'
-    cominciata, un orario valido trovato da qualcun altro (insieme.py ci mette il primo di HiGHS). Se quando arriva
-    CP-SAT non ha ancora un orario suo, si ferma e riparte da quello, nel tempo che resta: trovare il primo orario e'
-    dove CP-SAT fa piu' fatica, migliorarne uno e' dove va meglio. `partito()`, se c'e', e' chiamata quando succede."""
+    La staffetta (solo con delle preferenze). `partenza_da` e' una coda da cui possono arrivare, a ricerca gia'
+    cominciata, orari validi trovati da qualcun altro (insieme.py ci mette quelli di HiGHS). Quando ne arriva uno
+    che costa meno del migliore che CP-SAT ha in mano (o CP-SAT non ne ha ancora nessuno), CP-SAT si ferma e riparte
+    da quello, nel tempo che resta: trovare il primo orario e' dove fa piu' fatica, migliorarne uno e' dove va
+    meglio. `partito()`, se c'e', e' chiamata ogni volta che succede."""
     from . import esatto   # (solo per dare le aule all'orario trovato: e' lo stesso passaggio)
+    from .scuola import costo as quanto_costa
     G, O, C = len(scuola['giorni']), len(scuola['ore']), len(scuola['classi'])
     partenza = time.time()
     m, x, buche = modello(scuola)
@@ -247,52 +245,70 @@ def risolvi(scuola, tempo=300, intanto=None, fili=None, partenza_da=None, partit
                     orario.append(messa[0] if messa else BUCA)
         return orario
 
-    def passa(valore):
-        orario = orario_da(valore)
-        intanto(orario, conti.aule(orario))
-
     risolutore = cp_model.CpSolver()
     risolutore.parameters.max_time_in_seconds = float(tempo)
     risolutore.parameters.num_search_workers = fili or max(1, min(4, (os.cpu_count() or 2) - 1))
-    if ha_preferenze(scuola):
-        a_ogni_orario = _A_ogni_orario(passa if intanto else None)
-        arrivato, fermato = [], []   # l'orario di partenza, se arriva in tempo; e «la prima ricerca e' finita»
+    if not ha_preferenze(scuola):
+        stato = risolutore.Solve(m)
+        secondi = time.time() - partenza
+        if stato == cp_model.INFEASIBLE:
+            return IMPOSSIBILE, None, None, secondi, False
+        if stato not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            return LIMITE_DI_TEMPO, None, None, secondi, False
+        orario = orario_da(risolutore.Value)
+        return TROVATO, orario, conti.aule(orario), secondi, True
 
-        def ascolta():
-            # (in un filo a parte: aspetta l'orario di partenza; se CP-SAT non ne ha ancora uno suo, lo ferma)
+    a_ogni_orario = _A_ogni_orario(orario_da, lambda orario: quanto_costa(scuola, orario),
+                                   (lambda orario: intanto(orario, conti.aule(orario))) if intanto else None)
+    arrivato = [None]   # l'orario da cui ripartire, quando ne arriva uno migliore di quello che c'e'
+    finito = []         # (non vuoto: la ricerca e' finita, il filo che ascolta puo' smettere)
+
+    def ascolta():
+        # in un filo a parte: aspetta gli orari degli altri; se uno costa meno del migliore di qui, ferma la ricerca
+        # (insistendo finche' non si e' fermata davvero: potrebbe non essere ancora partita)
+        while not finito:
             orario = partenza_da.get()
-            if orario and not a_ogni_orario.trovati:
-                arrivato.append(orario)
-                while not fermato:   # (finche' la ricerca non si e' fermata davvero: potrebbe non essere ancora partita)
+            if orario and (a_ogni_orario.costo is None or quanto_costa(scuola, orario) < a_ogni_orario.costo):
+                arrivato[0] = orario
+                while arrivato[0] is orario and not finito:
                     try:
                         risolutore.StopSearch()
                     except Exception:
                         pass
                     time.sleep(0.2)
-        if partenza_da is not None:
-            threading.Thread(target=ascolta, daemon=True).start()
+    if partenza_da is not None:
+        threading.Thread(target=ascolta, daemon=True).start()
+    while True:
         stato = risolutore.Solve(m, a_ogni_orario)
-        fermato.append(True)
-        resta = tempo - (time.time() - partenza)
-        if arrivato and stato not in (cp_model.OPTIMAL, cp_model.FEASIBLE, cp_model.INFEASIBLE) and resta > 0:
-            # da capo, con l'orario arrivato come suggerimento: le x e le b; le altre incognite ne discendono
-            for (v, g, h), incognita in x.items():
-                m.AddHint(incognita, int(arrivato[0][(g * O + h) * C + scuola['voci'][v][0]] == v))
-            for (k, g, h), incognita in buche.items():
-                m.AddHint(incognita, int(arrivato[0][(g * O + h) * C + k] == BUCA))
-            if partito:
-                partito()
-            risolutore.parameters.max_time_in_seconds = float(resta)
-            stato = risolutore.Solve(m, a_ogni_orario)
-    else:
-        stato = risolutore.Solve(m)
+        da_qui, resta = arrivato[0], tempo - (time.time() - partenza)
+        if da_qui is None or stato in (cp_model.OPTIMAL, cp_model.INFEASIBLE) or resta <= 0:
+            break
+        # da capo, con l'orario arrivato come suggerimento: le x e le b; le altre incognite ne discendono
+        try:
+            m.ClearHints()
+        except AttributeError:   # (versioni di OR-Tools senza ClearHints)
+            m.Proto().ClearField('solution_hint')
+        for (v, g, h), incognita in x.items():
+            m.AddHint(incognita, int(da_qui[(g * O + h) * C + scuola['voci'][v][0]] == v))
+        for (k, g, h), incognita in buche.items():
+            m.AddHint(incognita, int(da_qui[(g * O + h) * C + k] == BUCA))
+        # (l'orario arrivato e' da adesso il migliore che c'e' qui: se la ricerca nuova non trova niente, resta lui)
+        a_ogni_orario.orario, a_ogni_orario.costo = da_qui, quanto_costa(scuola, da_qui)
+        arrivato[0] = None
+        if partito:
+            partito()
+        risolutore.parameters.max_time_in_seconds = float(resta)
+    finito.append(True)
     secondi = time.time() - partenza
     if stato == cp_model.INFEASIBLE:
         return IMPOSSIBILE, None, None, secondi, False
-    if stato not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+    if stato in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        orario = orario_da(risolutore.Value)
+    elif a_ogni_orario.orario:
+        orario = a_ogni_orario.orario   # (l'ultima ricerca non ha trovato niente: resta il migliore di prima)
+    else:
         return LIMITE_DI_TEMPO, None, None, secondi, False
-    orario = orario_da(risolutore.Value)
-    # «ottimo»: CP-SAT ha finito (con la preferenza: ha dimostrato che meno di cosi' non si paga)
+    # «ottimo»: CP-SAT ha finito, cioe' ha dimostrato che meno di cosi' non si paga
     return TROVATO, orario, conti.aule(orario), secondi, stato == cp_model.OPTIMAL
 
 

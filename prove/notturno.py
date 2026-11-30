@@ -106,7 +106,7 @@ def riepilogo(righe):
     con_costo = [r for r in righe if r.get('costo') is not None]
     if con_costo:
         zero = sum(1 for r in con_costo if r['costo'] == 0)
-        t += ['', '**Le preferenze (ora di entrata e di uscita, ore buche, materie al giorno).** %d orari: %d le rispettano tutte; negli altri %d '
+        t += ['', '**Le preferenze (ora di entrata e di uscita, ore buche).** %d orari: %d le rispettano tutte; negli altri %d '
               'in media %.1f giornate di docente fuori su %.0f; il minimo è dimostrato in %d.' % (
                   len(con_costo), zero, len(con_costo) - zero,
                   sum(r['costo'] for r in con_costo if r['costo']) / max(1, len(con_costo) - zero),

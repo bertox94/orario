@@ -6,7 +6,7 @@ una cella (prime ore, ora buca, ingresso e uscita, giorno libero preciso, una cl
 li'; quello che riguarda la giornata di un docente (le ore in una classe e se sono di seguito, le classi, le ore di
 lezione, le ore buche) alla fine di ogni giorno; il giorno libero qualunque e le ore di ogni voce alla fine.
 """
-from .scuola import (PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce, giornate_con_troppe_materie,
+from .scuola import (PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce,
                      giornate_dopo_l_uscita, giornate_fuori_regola, giornate_prima_dell_entrata, ha_preferenze)
 
 # le otto regole (scuola.py), nell'ordine in cui compaiono nel risultato
@@ -23,8 +23,6 @@ def regole(scuola):
         buche = 'ore buche: nessuna fino a %d ore di lezione, al massimo %d da %d ore, e con %d la pausa è obbligatoria' % (
             s['ore_per_una_buca'] - 1, s['buche_al_giorno'], s['ore_per_una_buca'], s['lezioni_al_giorno'])
     materie = 'in un giorno un docente insegna al massimo %d materie diverse' % s['materie_al_giorno']
-    if s['max_materie'] == PREFERENZA:
-        materie += ': è una preferenza (vedi sotto)'
     return ('ogni lezione fa le sue ore, nella sua classe',
             'un docente è in una sola classe per volta',
             'un docente insegna solo quando è a scuola: %s%snon nel giorno libero' % (
@@ -48,7 +46,7 @@ def verifica(scuola, orario, aule):
     cella). Ritorna
     {"ok": 0 | 1, "controlli": [[regola, 0 | 1, dove], ...]}: per ogni regola se e' rispettata e, se non lo e', il
     primo punto in cui non lo e'.
-    Quando la scuola ha delle regole come preferenza (scuola.py: le ore buche, le materie al giorno), quelle non
+    Quando la scuola ha delle regole come preferenza (scuola.py: le ore buche, l'ora di ingresso, l'ora di uscita), quelle non
     rendono l'orario non valido (delle ore buche resta tassativo il tetto), e nel risultato c'e' anche
     "preferenze": {"fuori": quante giornate di docente non rispettano una preferenza (il costo dell'orario),
     "giornate": su quante giornate di lezione, "elenco": [{"regola", "fuori", "dove": le prime 30 in parole}, ...]}."""
@@ -136,7 +134,7 @@ def verifica(scuola, orario, aule):
                     non_rispettata(IN_UNA_CLASSE, '%s in %s, %s: %d ore tra le %s e le %s, non di seguito' % (
                         docenti[t][0], classi[k], giorni[g], len(sue), ore[sue[0]], ore[sue[-1]]))
             quante_materie = len(sue_materie.get(t, ()))
-            if quante_materie > scuola['materie_al_giorno'] and scuola['max_materie'] != PREFERENZA:
+            if quante_materie > scuola['materie_al_giorno']:
                 non_rispettata(MATERIE, '%s, %s: %d materie, il massimo è %d' % (
                     docenti[t][0], giorni[g], quante_materie, scuola['materie_al_giorno']))
             if len(sue_ore) > scuola['lezioni_al_giorno']:
@@ -175,12 +173,6 @@ def verifica(scuola, orario, aule):
             elenco.append({'regola': preferenza_in_parole(scuola), 'fuori': len(fuori),
                            'dove': ['%s, %s: %d ore di lezione, %d ore buche' % (docenti[t][0], giorni[g], quante, buche)
                                     for t, g, quante, buche in fuori[:30]]})
-        if scuola['max_materie'] == PREFERENZA:
-            fuori = giornate_con_troppe_materie(scuola, orario)
-            elenco.append({'regola': 'in un giorno un docente insegna al massimo %d materie diverse'
-                                     % scuola['materie_al_giorno'], 'fuori': len(fuori),
-                           'dove': ['%s, %s: %d materie' % (docenti[t][0], giorni[g], quante)
-                                    for t, g, quante in fuori[:30]]})
         if scuola['entrata'] == PREFERENZA:
             fuori = giornate_prima_dell_entrata(scuola, orario)
             elenco.append({'regola': 'un docente non ha lezione prima della sua ora di ingresso', 'fuori': len(fuori),

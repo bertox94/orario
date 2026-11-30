@@ -60,8 +60,7 @@ stessa materia e gli stessi docenti si sommano.
    L'ora di ingresso e quella di uscita sono di solito **preferenze** (se serve un docente può avere lezione prima
    o dopo, e si conta); una scuola può chiederle come obbligo.
 4. **In una classe.** Un docente fa al massimo 3 ore al giorno nella stessa classe, e le fa di seguito.
-5. **Le materie.** Un docente insegna al massimo 4 materie diverse al giorno. Di solito è una **preferenza**; una
-   scuola può chiederla come obbligo.
+5. **Le materie.** Un docente insegna al massimo 4 materie diverse al giorno.
 6. **La giornata del docente.** Al massimo 5 ore di lezione al giorno. Ore buche (tra la sua prima e la sua ultima
    lezione del giorno): nessuna fino a 3 ore di lezione, una possibile con 4, una obbligatoria con 5. Questa parte
    è di solito una **preferenza**: si può non rispettare (mai però più di 2 ore buche in un giorno), e il programma

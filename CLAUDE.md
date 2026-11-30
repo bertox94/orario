@@ -67,8 +67,8 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
   costa meno (`DESCRIZIONE.md`, capitolo 22). «Trovato» ha un costo e può essere «ottimo» o no; un caso che non
   arriva a costo zero usa tutto il tempo. HiGHS a migliorare è lento; CP-SAT si misura su GitHub.
 - Dal 30 novembre 2026 (richiesta di Alb) la regola 5 è «al massimo 4 materie al giorno per docente» (prima: 3
-  classi al giorno), e quattro regole si scelgono fisse o preferenze scuola per scuola: l'ora di entrata e quella di uscita dei docenti,
-  le materie al giorno e le ore buche (`DESCRIZIONE.md`, capitolo 24). Il costo di un orario sono le giornate di docente fuori da una preferenza.
+  classi al giorno), sempre fissa, e tre regole si scelgono fisse o preferenze scuola per scuola: l'ora di entrata e quella di uscita
+  dei docenti e le ore buche (`DESCRIZIONE.md`, capitolo 24). Il costo di un orario sono le giornate di docente fuori da una preferenza.
 - Dal 30 novembre 2026 (richiesta di Alb) un docente entra al più tardi alla terza ora (`INGRESSO_MASSIMO`): il
   generatore è cambiato di conseguenza, e con lui tutti i casi «con ritardi».
 - Materie e aule (26 novembre 2026, richiesta di Alb): ogni lezione ha una materia, un docente può averne più di
