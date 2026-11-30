@@ -12,6 +12,7 @@ I file:
 - app.py        le pagine e i loro indirizzi
 - scuole.py     le scuole: i dati di ogni scuola, da cui far fare l'orario
 - prove.py      le prove: l'orario di una scuola in tempo reale
+- notte.py      le scuole di cui fare l'orario di notte, con piu' tempo
 - notturni.py   i test notturni: i casi e i risultati di GitHub
 - github.py     leggere e scrivere su GitHub il file dei casi, leggere i risultati
 - programma.py  generare un caso e lanciare il programma

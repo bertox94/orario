@@ -5,7 +5,7 @@
 {% if c_e_la_scuola %}<p><a href="{{ url_for('pagina_scuola', n=i.scuola) }}">← {{ i.nome }}: i dati e le altre prove</a></p>
 {% else %}<p><a href="{{ url_for('pagina_scuole') }}">← Tutte le scuole</a></p>{% endif %}
 <h1>{{ i.nome }}: prova {{ i.numero }}</h1>
-<p><span id="esito" class="esito"></span> <span id="tempo"></span> <span class="nota">avviata il {{ i.inizio|data }}</span></p>
+<p><span id="esito" class="esito"></span> <span id="tempo"></span> <span class="nota">avviata il {{ i.inizio|data }}{{ ', di notte, con %d ore di tempo'|format(tempo // 3600) if i.notte }}</span></p>
 <p id="costo" hidden></p>
 <table class="dati" id="metodi" hidden></table>
 <div class="rigo">
@@ -16,6 +16,7 @@
   <form method="post" action="{{ url_for('orario_scuola', n=i.scuola) }}">
     <button class="secondario" id="rifai" title="Una prova nuova, con i dati che la scuola ha adesso">Rifai</button></form>
   {% else %}<button class="secondario" id="rifai" hidden></button>{% endif %}
+  <a href="{{ url_for('stampa', n=i.numero) }}" id="stampa" hidden>Stampa l'orario</a>
 </div>
 <p id="messaggio" class="messaggio" hidden></p>
 <div id="verifica" class="riquadro" hidden></div>
@@ -60,6 +61,7 @@ function mostraStato(s) {
   document.getElementById('tempo').textContent = esito === 'trovato' && s.costo !== undefined ? `primo orario dopo ${secondi}` : esito === 'in corso' ? secondi : `dopo ${secondi}`;
   document.getElementById('ferma').hidden = !s.gira;
   document.getElementById('rifai').disabled = !!s.gira;
+  document.getElementById('stampa').hidden = !s.orario;   // (si stampa l'orario che c'e' in quel momento)
   mostraMetodi(s);
   mostraCosto(s);
   // la prima volta che arriva la scuola: si disegnano la griglia vuota e le tabelle del caso

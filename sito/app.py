@@ -19,7 +19,7 @@ REGOLE = {'ore_di_seguito': _regole.ORE_DI_SEGUITO, 'materie_al_giorno': _regole
           'ingresso_massimo': _regole.INGRESSO_MASSIMO, 'uscita_in_anticipo': _regole.USCITA_IN_ANTICIPO,
           'peso_massimo': _regole.PESO_MASSIMO}
 
-from . import github, notturni, programma, prove, scuole
+from . import github, notte, notturni, programma, prove, scuole
 
 MAX_CASI_PER_VOLTA = 2000     # quanti casi si possono aggiungere ai test in una volta
 
@@ -49,7 +49,7 @@ def crea_app():
         if not p:
             abort(404)
         # (per «Rifai» e per tornare ai dati: solo se la scuola c'e' ancora)
-        return render_template('prova.html', p=p, tempo=prove.TEMPO,
+        return render_template('prova.html', p=p, tempo=p['info'].get('tempo') or prove.TEMPO,
                                c_e_la_scuola=scuole.scuola(p['info']['scuola']) is not None)
 
     @app.route('/prova/<int:n>/stato.json')
@@ -58,6 +58,14 @@ def crea_app():
         if not p:
             abort(404)
         return jsonify(p['stato'])
+
+    @app.route('/prova/<int:n>/stampa')
+    def stampa(n):
+        """L'orario di una prova da stampare: un foglio per classe e uno per docente."""
+        p = prove.prova(n)
+        if not p or not p['stato'].get('orario'):
+            abort(404)
+        return render_template('stampa.html', p=p)
 
     @app.route('/ferma', methods=['POST'])
     def ferma():
@@ -81,7 +89,9 @@ def crea_app():
     @app.route('/scuole')
     def pagina_scuole():
         # di ogni scuola anche la sua ultima prova: l'orario si vede gia' dall'elenco
-        elenco = [dict(s, ultima=next(iter(prove.della_scuola(s['numero'])), None)) for s in scuole.tutte()]
+        stanotte = notte.scelte()
+        elenco = [dict(s, ultima=next(iter(prove.della_scuola(s['numero'])), None), stanotte=s['numero'] in stanotte)
+                  for s in scuole.tutte()]
         return render_template('scuole.html', scuole=elenco, max_classi=MAX_CLASSI)
 
     @app.route('/scuole/nuova', methods=['POST'])
@@ -114,6 +124,7 @@ def crea_app():
             abort(404)
         return render_template('scuola.html', s=s, problemi=scuole.problemi(s['dati']), in_corso=prove.in_corso(),
                                prove=prove.della_scuola(n), tempo=prove.TEMPO,
+                               stanotte=n in notte.scelte(), ore_di_notte=notte.TEMPO // 3600,
                                lezioni_al_giorno=LEZIONI_AL_GIORNO, regole=REGOLE)
 
     @app.route('/scuola/<int:n>/salva', methods=['POST'])
@@ -142,6 +153,20 @@ def crea_app():
             return redirect(url_for('pagina_scuola', n=n))
         return redirect(url_for('prova', n=p))
 
+    @app.route('/scuola/<int:n>/notte', methods=['POST'])
+    def notte_scuola(n):
+        """Mette la scuola tra quelle di cui fare l'orario stanotte, o la toglie (notte.py)."""
+        s = scuole.scuola(n)
+        if not s:
+            abort(404)
+        if request.form.get('togli'):
+            notte.togli(n)
+        elif scuole.problemi(s['dati']):
+            flash('I dati hanno ancora dei problemi: sono elencati in cima alla pagina.')
+        else:
+            notte.scegli(n)
+        return redirect(url_for('pagina_scuola', n=n))
+
     @app.route('/scuola/<int:n>/elimina', methods=['POST'])
     def elimina_scuola(n):
         """Elimina la scuola e le sue prove."""
@@ -151,6 +176,7 @@ def crea_app():
         except ValueError as e:
             flash(str(e))
             return redirect(url_for('pagina_scuola', n=n))
+        notte.togli(n)
         scuole.elimina(n)
         return redirect(url_for('pagina_scuole'))
 
@@ -217,6 +243,8 @@ def crea_app():
             return 'GitHub ha avviato i test: i risultati arrivano qui dopo circa 40 minuti.'
         return _su_github(esegui)
 
-    # all'avvio del sito: le prove sui casi casuali, di quando c'era la scheda «Prove», si buttano
+    # all'avvio del sito: le prove sui casi casuali, di quando c'era la scheda «Prove», si buttano; e parte
+    # l'orologio delle scuole di cui fare l'orario di notte
     prove.togli_senza_scuola()
+    notte.all_avvio()
     return app

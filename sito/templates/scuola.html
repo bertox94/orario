@@ -10,6 +10,16 @@
     <button id="fai" {{ 'disabled' if in_corso }} title="Salva i dati e fa partire una prova">Fai l'orario</button></form>
   <span id="stato-salvataggio"></span>
 </div>
+{# l'orario fatto di notte, con piu' tempo (notte.py): si sceglie qui, vale per una notte sola #}
+<form method="post" action="{{ url_for('notte_scuola', n=s.numero) }}" class="rigo" id="notte">
+  {% if stanotte %}
+  <span>Stanotte, dalle 23, il programma cerca l'orario di questa scuola per {{ ore_di_notte }} ore: domattina è tra «Gli orari fatti».</span>
+  <button class="secondario piccolo" name="togli" value="si">Non farlo</button>
+  {% else %}
+  <button class="secondario" title="Di notte il programma ha {{ ore_di_notte }} ore invece di {{ tempo // 60 }} minuti: serve per le scuole difficili">Fai l'orario stanotte</button>
+  <span class="nota">Con più tempo ({{ ore_di_notte }} ore, dalle 23) l'orario rispetta più preferenze. Vale con i dati salvati in quel momento.</span>
+  {% endif %}
+</form>
 {# «Fai l'orario» e' spento mentre gira una prova (una alla volta): si dice quale, e la si puo' fermare da qui #}
 {% if in_corso %}
 <div class="rigo">
@@ -42,7 +52,7 @@
   <tbody>{% for p in prove %}{% set i, t = p.info, p.stato %}
     <tr>
       <td class="num"><a href="{{ url_for('prova', n=i.numero) }}">{{ i.numero }}</a></td>
-      <td class="nota">{{ i.inizio|data }}</td>
+      <td class="nota">{{ i.inizio|data }}{{ ' (di notte)' if i.notte }}</td>
       <td><span class="esito esito-{{ (t.esito or 'in corso')|replace(' ', '-') }}">{{ t.esito or 'in corso' }}</span>
         {% if t.verifica and not t.verifica.ok %}<span class="nota male">non valido</span>{% endif %}
         {% if t.costo is defined %}<span class="nota">{{ 'tutte le preferenze rispettate' if not t.costo else '%d giornate di docente fuori dalle preferenze'|format(t.fuori if t.fuori is defined else t.costo) }}</span>{% endif %}</td>

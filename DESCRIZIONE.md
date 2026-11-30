@@ -411,6 +411,7 @@ prove/<numero>/info.json        di che scuola si tratta (numero e nome), il temp
 prove/<numero>/caso.txt         il caso, come lo legge il programma
 prove/<numero>/stato.json       lo stato, scritto dal programma
 scuole/<numero>.json            una scuola scritta a mano: numero, nome, quando è stata modificata, i dati
+notte.json                      le scuole di cui fare l'orario stanotte
 github_token                    il token di GitHub, una riga: serve a cambiare i casi dei test notturni dal sito
 ```
 
@@ -432,6 +433,20 @@ alle scuole, e un caso casuale si prova creando una scuola generata a caso: capi
   gira).
 - Nell'elenco delle scuole, la colonna **Ultimo orario**: l'esito dell'ultima prova, che porta alla sua pagina.
 - Eliminare una scuola elimina anche le sue prove.
+- **Fai l'orario stanotte** (30 novembre 2026, richiesta di Alb; `sito/notte.py`). Sotto «Fai l'orario», un tasto
+  mette la scuola tra quelle della notte: dalle 23 alle 6 il sito fa partire per ognuna, una dopo l'altra, una prova
+  con **2 ore** di tempo (o i secondi della variabile `SITO_TEMPO_NOTTE`) invece dei 5 minuti di giorno. Vale per
+  una notte sola (la scuola esce dall'elenco quando la sua prova parte) e con i dati salvati in quel momento; «Non
+  farlo» la toglie. Un orologio guarda ogni mezzo minuto se è notte, se c'è una scuola in elenco e se nessuna prova
+  sta girando. Una scuola scelta a notte già cominciata parte subito. La prova è come le altre: si ferma prima se
+  arriva all'orario migliore possibile, si può fermare a mano, e tra «Gli orari fatti» è segnata «di notte».
+  L'elenco sta in `notte.json`, nella cartella di lavoro. (È la strada in regola per dare più tempo a una scuola
+  difficile: farlo sulle macchine di GitHub sarebbe contro le sue condizioni d'uso.)
+- **Stampa l'orario** (stessa data; `/prova/N/stampa`). Dalla pagina di una prova che ha un orario: un foglio per
+  classe (in ogni casella la materia, chi la insegna, l'aula) e uno per docente (la classe, la materia e con chi,
+  l'aula; in cima le sue ore la settimana), con le ore in riga e i giorni in colonna. Due caselle scelgono se
+  stampare le classi, i docenti o tutti e due; «Stampa» apre la finestra di stampa del browser, da cui si salva
+  anche in PDF. Sulla carta ogni foglio è una pagina, senza menu né tasti.
 
 Gli esiti che una prova può mostrare: quelli del programma («in corso», «trovato», «impossibile», «limite di
 tempo»), più «fermata» (fermata a mano) e «interrotta» (il sito si è riavviato mentre girava, o il programma non è
@@ -521,6 +536,8 @@ Il sito li legge da lì e li tiene in memoria due minuti. Se GitHub non si raggi
 | `/prova/N` | GET | La pagina di una prova. |
 | `/prova/N/stato.json` | GET | Lo stato (capitolo 8), più `gira`. |
 | `/prova/N/elimina` | POST | Elimina la prova, e torna alla sua scuola. |
+| `/prova/N/stampa` | GET | L'orario della prova da stampare: un foglio per classe e uno per docente. |
+| `/scuola/N/notte` | POST | Mette la scuola tra quelle di cui fare l'orario stanotte (con `togli`: la toglie). |
 | `/ferma` | POST | Ferma la prova che gira. |
 | `/notturni` | GET | La pagina dei test notturni. |
 | `/notturni/aggiungi` | POST | Aggiunge casi (semi_da, semi_a, classi_da, classi_a, ritardi): un commit su GitHub. |
@@ -611,12 +628,13 @@ orario/__main__.py               i comandi
 sito/__main__.py                 l'avvio del sito
 sito/app.py                      le pagine e gli indirizzi
 sito/prove.py                    le prove: l'orario di una scuola in tempo reale
+sito/notte.py                    le scuole di cui fare l'orario di notte, con più tempo
 sito/scuole.py                   le scuole scritte a mano
 sito/notturni.py                 i test notturni: i casi e i risultati di GitHub
 sito/github.py                   leggere e scrivere su GitHub il file dei casi, leggere i risultati
 sito/programma.py                generare un caso e lanciare il programma
 sito/archivio.py                 la cartella di lavoro e i file JSON
-sito/templates/                  base, scuole, scuola, prova, notturni (HTML, con il loro JavaScript)
+sito/templates/                  base, scuole, scuola, prova, stampa, notturni (HTML, con il loro JavaScript)
 sito/static/stile.css            lo stile
 prove/prova.py, attesi.json      la prova automatica
 prove/notturno.py                i test notturni (li lancia GitHub ogni notte)

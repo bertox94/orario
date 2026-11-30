@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% set i = p.info %}
+{% block titolo %}Orario · {{ i.nome }}{% endblock %}
+{% block contenuto %}
+<p class="non-stampare"><a href="{{ url_for('prova', n=i.numero) }}">← La prova {{ i.numero }}</a></p>
+<h1>{{ i.nome }}</h1>
+<div class="rigo non-stampare">
+  <button id="stampa">Stampa</button>
+  <label><input type="checkbox" id="con-classi" checked> le classi</label>
+  <label><input type="checkbox" id="con-docenti" checked> i docenti</label>
+  <span class="nota">Un orario per pagina: prima quello di ogni classe, poi quello di ogni docente. Dalla finestra
+    di stampa si può anche salvare in PDF.</span>
+</div>
+<div id="fogli"></div>
+{% endblock %}
+{% block script %}
+<script>
+// lo stato della prova (orario/__main__.py): la scuola, l'orario (una voce per cella, -1: ora buca) e le aule
+const s = {{ p.stato|tojson }};
+const scuola = s.scuola, orario = s.orario, aule = s.aule || [];
+const G = scuola.giorni.length, O = scuola.ore.length, C = scuola.classi.length;
+const materia = v => scuola.materie[scuola.voci[v][4]][0];
+const docenti = v => scuola.voci[v].slice(1, 3).filter(t => t >= 0);
+const aula = cella => aule[cella] >= 0 ? scuola.aule[aule[cella]][0] : '';
+// la cella di una classe in un'ora di un giorno (le celle sono numerate un'ora dopo l'altra, e dentro l'ora una
+// classe dopo l'altra)
+const cella = (g, h, k) => (g * O + h) * C + k;
+
+// un foglio: il titolo e la griglia della settimana, una riga per ora e una colonna per giorno; `dentro(g, h)` da'
+// le righe di testo della casella (vuota: niente lezione)
+function foglio(tipo, titolo, sotto, dentro) {
+  return `<section class="foglio foglio-${tipo}"><h2>${esc(titolo)}</h2>${sotto ? `<p class="nota">${esc(sotto)}</p>` : ''}` +
+    '<table class="settimana"><thead><tr><th></th>' + scuola.giorni.map(g => `<th>${esc(g)}</th>`).join('') + '</tr></thead><tbody>' +
+    scuola.ore.map((ora, h) => `<tr><th>${esc(ora)}</th>` + scuola.giorni.map((_, g) => {
+      const righe = dentro(g, h);
+      return `<td>${righe ? `<b>${esc(righe[0])}</b>` + righe.slice(1).filter(r => r).map(r => `<span>${esc(r)}</span>`).join('') : ''}</td>`;
+    }).join('') + '</tr>').join('') + '</tbody></table></section>';
+}
+
+function disegna() {
+  const pezzi = [];
+  // una classe: in ogni casella la materia, chi la insegna, l'aula
+  if (document.getElementById('con-classi').checked)
+    scuola.classi.forEach((nome, k) => pezzi.push(foglio('classe', 'Classe ' + nome, '', (g, h) => {
+      const v = orario[cella(g, h, k)];
+      return v < 0 ? null : [materia(v), docenti(v).map(t => scuola.docenti[t][0]).join(', '), aula(cella(g, h, k))];
+    })));
+  // un docente: in ogni casella la classe (e con chi, se sono in due), la materia, l'aula
+  if (document.getElementById('con-docenti').checked)
+    scuola.docenti.forEach(([nome], t) => {
+      const sue = {};   // l'ora della settimana -> [la cella, la voce]
+      orario.forEach((v, n) => { if (v >= 0 && docenti(v).includes(t)) sue[Math.floor(n / C)] = [n, v]; });
+      const ore = Object.keys(sue).length;
+      if (!ore) return;
+      pezzi.push(foglio('docente', nome, `${ore} ore di lezione la settimana`, (g, h) => {
+        if (!sue[g * O + h]) return null;
+        const [n, v] = sue[g * O + h], altro = docenti(v).filter(x => x !== t).map(x => scuola.docenti[x][0]);
+        return [scuola.classi[n % C], materia(v) + (altro.length ? ' (con ' + altro.join(', ') + ')' : ''), aula(n)];
+      }));
+    });
+  document.getElementById('fogli').innerHTML = pezzi.join('') || '<p class="nota">Niente da stampare.</p>';
+}
+for (const id of ['con-classi', 'con-docenti']) document.getElementById(id).addEventListener('change', disegna);
+document.getElementById('stampa').addEventListener('click', () => window.print());
+disegna();
+</script>
+{% endblock %}

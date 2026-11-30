@@ -141,3 +141,27 @@ ul.regole li { margin: 5px 0; }
 table#metodi { margin: 0 0 14px; }
 table#metodi th { font-weight: 600; color: var(--tenue); }
 table#metodi th, table#metodi td { padding: 3px 12px 3px 0; border: 0; vertical-align: middle; }
+
+/* ---- la pagina di stampa: un foglio per classe e uno per docente ---- */
+section.foglio { margin: 26px 0 38px; break-inside: avoid; }
+section.foglio h2 { margin-bottom: 4px; }
+table.settimana { border-collapse: collapse; width: 100%; table-layout: fixed; background: var(--carta); }
+table.settimana th, table.settimana td { border: 1px solid var(--bordo); padding: 6px 8px; vertical-align: top; }
+table.settimana thead th { color: var(--tenue); font-weight: 600; }
+table.settimana thead th:first-child { width: 52px; }
+table.settimana tbody th { color: var(--tenue); font-weight: 600; }
+table.settimana td { height: 62px; font-size: 13px; }
+table.settimana td b, table.settimana td span { display: block; overflow: hidden; text-overflow: ellipsis; }
+table.settimana td span { color: var(--tenue); }
+/* sulla carta: niente menu ne' tasti, nero su bianco, un foglio per pagina */
+@media print {
+  body { background: #fff; color: #000; }
+  header.testata, .non-stampare, p.messaggio { display: none !important; }
+  main { max-width: none; padding: 0; }
+  h1 { font-size: 15px; margin: 0 0 6px; font-style: normal; }
+  h1::after { display: none; }
+  section.foglio { margin: 0; break-after: page; }
+  section.foglio:last-child { break-after: auto; }
+  table.settimana th, table.settimana td { border-color: #555; }
+  table.settimana thead th, table.settimana tbody th, table.settimana td span, .nota { color: #333; }
+}

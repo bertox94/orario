@@ -80,6 +80,8 @@ python3 -m sito avvia --host 0.0.0.0 --porta 8000   # visibile dalla rete locale
 - **Scuole**: i dati di ogni scuola (docenti con entrata, uscita e giorno libero; lezioni; materie; aule; la
   settimana; le regole), scritti a mano o generati a caso da un seme, e «Fai l'orario»: la pagina della prova mostra
   in tempo reale l'esito (trovato, impossibile, limite di tempo), la verifica regola per regola, l'orario e il caso.
+  «Fai l'orario stanotte» dà alla scuola due ore invece di cinque minuti, di notte; «Stampa l'orario» fa un foglio
+  per classe e uno per docente.
 - **Test**: li esegue GitHub una volta alla settimana, a ogni modifica del programma, e quando lo si chiede dalla
   pagina. Sono due: le regole (orari giusti e orari rovinati apposta, giudicati dalla verifica e dai due metodi, che
   devono essere d'accordo: `prove/regole.py`) e i casi (480 scuole casuali di cui si rifà l'orario). La pagina cambia

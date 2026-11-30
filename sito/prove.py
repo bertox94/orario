@@ -38,10 +38,11 @@ def in_corso():
         return _in_corso['numero'] if programma.vivo(_in_corso['processo']) else None
 
 
-def avvia(caso, testo):
+def avvia(caso, testo, tempo=None):
     """Lancia una prova sul caso scritto in `testo` e ritorna il suo numero. `caso` dice di che caso si tratta, e
-    finisce in info.json: {"scuola": il suo numero, "nome"}.
-    ValueError se un'altra prova sta girando."""
+    finisce in info.json: {"scuola": il suo numero, "nome"} (e "notte": vero, per quelle della notte: notte.py).
+    `tempo`: i secondi che ha (se non e' detto: TEMPO). ValueError se un'altra prova sta girando."""
+    tempo = tempo or TEMPO
     with _lock:
         if programma.vivo(_in_corso['processo']):
             raise ValueError('C\'è già una prova in corso: aspetta che finisca, o fermala.')
@@ -50,9 +51,9 @@ def avvia(caso, testo):
         os.makedirs(_cartella(numero))
         # 2. il caso, e di che caso si tratta
         programma.scrivi_caso(testo, _file(numero, 'caso.txt'))
-        archivio.scrivi(_file(numero, 'info.json'), dict(caso, numero=numero, tempo=TEMPO, inizio=time.time()))
+        archivio.scrivi(_file(numero, 'info.json'), dict(caso, numero=numero, tempo=tempo, inizio=time.time()))
         # 3. il programma, in un processo a parte: da qui in poi lo stato lo scrive lui
-        processo = programma.risolvi(_file(numero, 'caso.txt'), _file(numero, 'stato.json'), TEMPO)
+        processo = programma.risolvi(_file(numero, 'caso.txt'), _file(numero, 'stato.json'), tempo)
         _in_corso.update(numero=numero, processo=processo)
         return numero
 

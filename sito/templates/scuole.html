@@ -36,7 +36,8 @@
       <td class="nota">{{ s.modificata|data }}</td>
       <td>{% if s.ultima %}{% set t = s.ultima.stato %}<a href="{{ url_for('prova', n=s.ultima.info.numero) }}" class="esito esito-{{ (t.esito or 'in corso')|replace(' ', '-') }}">{{ t.esito or 'in corso' }}</a>
         {% if t.costo is defined and t.costo %}<span class="nota">{{ t.fuori if t.fuori is defined else t.costo }} giornate fuori dalle preferenze</span>{% endif %}
-        {% else %}<span class="nota">mai fatto</span>{% endif %}</td>
+        {% else %}<span class="nota">mai fatto</span>{% endif %}
+        {% if s.stanotte %}<span class="nota">stanotte</span>{% endif %}</td>
       <td><form method="post" action="{{ url_for('elimina_scuola', n=s.numero) }}" class="elimina" data-nome="{{ s.nome }}">
         <button class="secondario piccolo">Elimina</button></form></td>
     </tr>{% endfor %}
