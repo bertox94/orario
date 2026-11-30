@@ -71,6 +71,9 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
   dei docenti e le ore buche (`DESCRIZIONE.md`, capitolo 24). Il costo di un orario sono le giornate di docente fuori da una preferenza.
 - Dal 30 novembre 2026 (richiesta di Alb) un docente entra al più tardi alla terza ora (`INGRESSO_MASSIMO`): il
   generatore è cambiato di conseguenza, e con lui tutti i casi «con ritardi».
+- I ruoli dei due metodi (30 novembre 2026): HiGHS dà il primo orario e poi orari di partenza sempre migliori a
+  domande sì/no (`esatto._buona_partenza`), e si ferma; CP-SAT riparte da quelli e li migliora con tutti i
+  processori. HiGHS non minimizza più, se CP-SAT c'è (`DESCRIZIONE.md`, capitolo 24).
 - Materie e aule (26 novembre 2026, richiesta di Alb): ogni lezione ha una materia, un docente può averne più di
   una, e ogni lezione occupa un'aula del tipo della sua materia (tutte le aule sono contate). Uscita e giorno
   libero dei docenti: stessa data. Il generatore li aggiunge con numeri casuali a parte: classi, docenti, lezioni e

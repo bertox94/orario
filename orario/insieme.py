@@ -41,13 +41,14 @@ FERMATO = 'fermato'   # un metodo fermato perche' l'altro aveva gia' l'orario mi
 METODI = (('highs', 'HiGHS', 'esatto', 'scipy'), ('cpsat', 'CP-SAT', 'cpsat', 'ortools'))
 
 
-def _lavora(modulo, scuola, tempo, risposte, nome, partenza_da):
+def _lavora(modulo, scuola, tempo, risposte, nome, partenza_da, in_piu=None):
     """Dentro il processo di un metodo: cerca l'orario e mette nella coda gli orari che trova strada facendo
     («intanto») e alla fine la sua risposta («fine»). `partenza_da`: per CP-SAT, la coda da cui gli puo' arrivare un
     orario da cui ripartire; se riparte lo dice («partito»)."""
     try:
-        in_piu = {} if partenza_da is None else {
-            'partenza_da': partenza_da, 'partito': lambda: risposte.put((nome, 'partito', None, None, None, False))}
+        in_piu = dict(in_piu or {})
+        if partenza_da is not None:
+            in_piu.update(partenza_da=partenza_da, partito=lambda: risposte.put((nome, 'partito', None, None, None, False)))
         esito, orario, aule, _, ottimo = importlib.import_module('orario.' + modulo).risolvi(
             scuola, tempo, lambda orario, aule: risposte.put((nome, 'intanto', TROVATO, orario, aule, False)), **in_piu)
         risposte.put((nome, 'fine', esito, orario, aule, ottimo))
@@ -65,13 +66,19 @@ def risolvi(scuola, tempo=300, a_ogni_passo=None):
     # la staffetta: la coda per passare a CP-SAT il primo orario di HiGHS (solo con le ore buche come preferenza)
     staffetta = multiprocessing.Queue() if ha_preferenze(scuola) else None
     # 1. un processo per ogni metodo installato
+    installati = [nome for nome, _, _, pacchetto in METODI if importlib.util.find_spec(pacchetto) is not None]
+    # i ruoli, quando ci sono tutti e due (e la scuola ha delle preferenze): HiGHS da' gli orari di partenza, a
+    # domande si'/no, e poi si ferma; a migliorare ci pensa CP-SAT, che per questo ha tutti i processori
+    in_piu = {'highs': {'migliora': 'cpsat' not in installati},
+              'cpsat': {'fili': min(4, multiprocessing.cpu_count())}}
     for nome, _, modulo, pacchetto in METODI:
-        if importlib.util.find_spec(pacchetto) is None:
+        if nome not in installati:
             stato['metodi'][nome] = {'esito': 'non installato', 'secondi': 0}
             continue
         stato['metodi'][nome] = {'esito': 'in corso', 'secondi': 0}
         processi[nome] = multiprocessing.Process(
-            target=_lavora, args=(modulo, scuola, tempo, risposte, nome, staffetta if nome == 'cpsat' else None),
+            target=_lavora, args=(modulo, scuola, tempo, risposte, nome, staffetta if nome == 'cpsat' else None,
+                                  in_piu[nome] if ha_preferenze(scuola) else None),
             daemon=True)
         processi[nome].start()
 

@@ -933,6 +933,24 @@ quello che costa meno; CP-SAT ha un'incognita «pagata» per docente e giorno pe
   minimo), il metodo che sta ancora cercando viene fermato: il suo esito è «fermato», e la prova finisce subito
   invece di usare tutto il tempo. Nei conteggi dei test «fermato» non è una risposta certa di quel metodo.
 
+**I ruoli dei due metodi** (30 novembre 2026, richiesta di Alb: «il miglior modo per farli lavorare insieme»). Le
+misure hanno mostrato che HiGHS risponde in fretta alle domande sì/no («esiste un orario con queste regole?»: mezzo
+secondo, anche per dire di no) ma non riesce a rendere minimo un costo (48 giornate fuori dopo 40 secondi, senza
+scendere), e che CP-SAT fatica a trovare il primo orario ma lo migliora bene, meglio se parte da uno buono. Quindi:
+1. **HiGHS apre**: l'orario con le sole regole fisse, o la dimostrazione che non esiste;
+2. **HiGHS prepara la partenza, a domande sì/no** (`esatto._buona_partenza`): tiene un insieme di docenti
+   «obbligati» (per loro ore buche, entrata e uscita valgono come obblighi), all'inizio vuoto; prova ad aggiungere un
+   gruppo: se l'orario esiste il gruppo entra, se no si divide a metà e si riprova con le due metà. Il primo gruppo
+   sono tutti: se va bene l'orario rispetta tutto. Funziona perché togliere un obbligo non rende mai impossibile un
+   orario; non dà per forza l'insieme più grande, quindi prima vengono i docenti che hanno meno giornate fuori. Una
+   domanda senza risposta in 4 secondi vale un no. Ogni orario migliore va subito a CP-SAT (la staffetta);
+3. **CP-SAT chiude**, con tutti i processori (fino a 4): riparte dagli orari di HiGHS e li migliora per il tempo che
+   resta. HiGHS, finite le domande, si ferma. Se CP-SAT non è installato, HiGHS continua con la sua minimizzazione.
+
+Misurato qui con il solo HiGHS su 50 casi con ritardi (25 secondi): il primo orario costa in media 76 giornate
+fuori, dopo le domande 30 (14 casi a zero); con l'ordine «prima chi ha meno giornate fuori» due casi provati scendono
+da 54 a 11 e da 93 a 10. Quanto ne ricava CP-SAT lo misurano i test su GitHub.
+
 **La verifica** dà in `preferenze`: `fuori` (il costo), `giornate`, ed `elenco`, una voce per preferenza con la
 regola in parole, quante giornate non la rispettano e le prime 30. La pagina della prova mostra una riga per
 preferenza.
