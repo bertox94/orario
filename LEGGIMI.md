@@ -17,10 +17,11 @@ ogni pagina del sito, i limiti), è in `DESCRIZIONE.md`.
   - `insieme.py`: i due metodi insieme: basta che uno risponda, e di ognuno si vede esito e tempo;
   - `verifica.py`: l'orario trovato, ricontrollato da capo senza usare il metodo;
   - `__main__.py`: i comandi.
-- `sito/`: il sito (Flask), con le prove e i test notturni. Non calcola niente: lancia il programma e mostra.
+- `sito/`: il sito (Flask), con le scuole, i loro orari e i test. Non calcola niente: lancia il programma e mostra.
 - `prove/prova.py`: la prova automatica.
-- `prove/notturno.py` e `.github/workflows/notturni.yml`: i test notturni che GitHub lancia ogni notte sulle sue
-  macchine, con i due metodi; il riepilogo si legge nella scheda «Actions» del repository.
+- `prove/notturno.py`, `prove/regole.py` e `.github/workflows/notturni.yml`: i test che GitHub lancia sulle sue
+  macchine una volta alla settimana e a ogni modifica del programma, con i due metodi (si chiamavano «notturni»
+  quando partivano ogni notte: i nomi dei file sono rimasti); i risultati si leggono nella pagina «Test» del sito.
 
 ## Usarlo a mano
 

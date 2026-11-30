@@ -447,7 +447,9 @@ def risolvi(scuola, tempo=300, intanto=None, migliora=True):
             passa = (lambda o: intanto(o, conti.aule(o))) if intanto else None
             if passa:
                 passa(orario)
-            orario, ottimo = _buona_partenza(scuola, orario, partenza + tempo, passa)       # B
+            # (per ogni domanda un trentesimo del tempo, e almeno 4 secondi: su una macchina lenta, con piu' tempo a
+            # disposizione, una domanda che avrebbe risposta si' non deve passare per un no)
+            orario, ottimo = _buona_partenza(scuola, orario, partenza + tempo, passa, max(4, tempo / 30))   # B
             if not ottimo and migliora and resta() > 1:
                 if passa:
                     passa(orario)

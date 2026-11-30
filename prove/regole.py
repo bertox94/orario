@@ -107,7 +107,7 @@ def esegui():
         s = dict(scuola.leggi_testo(genera.genera(seme, classi, bool(ritardi))), ore_buche=modo, entrata=modo, uscita=modo)
         if modo == scuola.OBBLIGO:
             s['materie_al_giorno'] = MATERIE   # (il massimo di materie al giorno, abbassato: vedi in cima)
-        _, giusto, *_ = esatto.risolvi(s, 60)
+        _, giusto, *_ = esatto.risolvi(s, 30, migliora=False)   # (basta un orario giusto: non serve il migliore)
         if not giusto:
             continue
         r['scuole'] += 1

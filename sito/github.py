@@ -49,7 +49,7 @@ def _chiedi(indirizzo, metodo='GET', corpo=None, con_token=False):
         intestazioni['Authorization'] = 'Bearer ' + token()
     dati = None if corpo is None else json.dumps(corpo).encode()
     try:
-        with urllib.request.urlopen(urllib.request.Request(indirizzo, dati, intestazioni, method=metodo), timeout=20) as r:
+        with urllib.request.urlopen(urllib.request.Request(indirizzo, dati, intestazioni, method=metodo), timeout=8) as r:
             return r.read()
     except urllib.error.HTTPError as e:
         if e.code == 404 and metodo == 'GET':
@@ -63,10 +63,19 @@ def _chiedi(indirizzo, metodo='GET', corpo=None, con_token=False):
 
 
 def _ricordato(che_cosa, leggi):
-    """Quello che `leggi()` ritorna, tenuto in memoria per TIENI secondi."""
+    """Quello che `leggi()` ritorna, tenuto in memoria per TIENI secondi. Anche un errore si ricorda, per mezzo
+    minuto: se GitHub non risponde, le pagine non restano ad aspettarlo ogni volta."""
     quando, valore = _memoria.get(che_cosa, (0, None))
+    if isinstance(valore, ValueError):
+        if time.time() - quando < 30:
+            raise valore
+        quando = 0
     if time.time() - quando > TIENI:
-        valore = leggi()
+        try:
+            valore = leggi()
+        except ValueError as errore:
+            _memoria[che_cosa] = (time.time(), errore)
+            raise
         _memoria[che_cosa] = (time.time(), valore)
     return valore
 

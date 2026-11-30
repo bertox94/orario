@@ -20,17 +20,12 @@ REGOLE = {'ore_di_seguito': _regole.ORE_DI_SEGUITO, 'materie_al_giorno': _regole
 
 from . import github, notturni, programma, prove, scuole
 
-MAX_CASI_PER_VOLTA = 2000     # quanti casi si possono aggiungere ai test notturni in una volta
+MAX_CASI_PER_VOLTA = 2000     # quanti casi si possono aggiungere ai test in una volta
 
 
 def numero(n):
     """Un numero con i punti delle migliaia."""
     return '{:,}'.format(n).replace(',', '.')
-
-
-def _interi(campo):
-    """I numeri arrivati in un campo del modulo, separati da virgole."""
-    return [int(x) for x in (request.form.get(campo) or '').split(',') if x.strip().isdigit()]
 
 
 def crea_app():

@@ -549,7 +549,7 @@ Il programma non ha un limite di «nodi»: l'unico limite è il tempo.
 
 ## 15. La prova automatica e le verifiche da rifare dopo una modifica
 
-`python3 prove/prova.py` genera **54 casi** e ne cerca l'orario, con 20 secondi l'uno: semi da 0 a 5 × classi 3, 5,
+`python3 prove/prova.py` genera **54 casi** e ne cerca l'orario, con 10 secondi l'uno: semi da 0 a 5 × classi 3, 5,
 8, 12 × senza e con ritardi, più (10, 3, con), (37, 3, con), (4, 7, con), (1, 14, con), (2, 20, senza), (3, 30,
 con). Di ognuno confronta con `prove/attesi.json` tre cose: l'impronta del caso generato (i primi 12 caratteri dello
 SHA-256 del testo: se cambia, è cambiato il generatore), l'esito, e se l'orario passa la verifica. «Limite di tempo»
@@ -809,31 +809,17 @@ tassative. La verifica controlla le tassative, e a parte elenca le giornate fuor
 quante, e le prime 30 in parole: «Rossi, Mar: 3 ore di lezione, 2 ore buche»); queste non rendono l'orario non
 valido.
 
-**Come lo cerca HiGHS** (`esatto.py`), in tre tempi:
-1. un orario qualunque che rispetti le tassative (per le ore buche, solo il tetto): arriva presto, e dice subito se
-   il caso è impossibile; se costa zero è già il migliore;
-2. con metà del tempo che resta, la regola intera come obbligo: se un orario così c'è, costa zero ed è il migliore
-   (cercare «uno che rispetta tutto» è molto più veloce che cercare «il migliore»);
-3. altrimenti, nel tempo che resta, l'orario che costa meno: per ogni docente e giorno un'incognita «pagata», che se
-   vale 1 rende sempre vere le righe della regola per quella giornata; si rende minima la somma delle pagate.
-
-**Come lo cerca CP-SAT** (`cpsat.py`): la tabella delle giornate consentite ha una colonna in più, quanto costa la
-giornata (0 o 1); ci stanno tutte le giornate sotto il tetto, e si rende minima la somma dei costi. Gli orari
-migliori li passa avanti man mano che li trova (non più di uno ogni due secondi).
+**Come lo cercano i due metodi.** Com'era il 29 novembre (HiGHS in tre tempi, con una minimizzazione sua; un solo
+orario passato a CP-SAT; i metodi che continuavano fino alla fine del tempo) non vale più: come lavorano adesso è
+nel capitolo 24 («I ruoli dei due metodi», «La staffetta, completata»). In breve: HiGHS dà il primo orario con le
+sole regole tassative e poi, a domande sì/no, orari di partenza sempre migliori; CP-SAT riparte da quelli e rende
+minimo il costo (nella sua tabella delle giornate consentite c'è una colonna in più, quanto costa la giornata, e
+per le altre preferenze un'incognita «pagata» per docente e giorno); quando è dimostrato che meglio non si può, chi
+sta ancora cercando si ferma.
 
 **Insieme** (`insieme.py`). Un metodo può mandare un orario prima di aver finito. Nello stato va sempre l'orario
-valido che costa meno tra quelli arrivati; `secondi` e `risolto_da` sono del primo orario arrivato. I metodi
-continuano fino alla loro risposta o al loro tempo: un caso che non arriva a costo zero, e di cui nessuno dimostra il
-minimo, usa tutto il tempo.
-
-**La staffetta** (29 novembre 2026, richiesta di Alb). I test su GitHub (480 casi, 30 secondi) hanno mostrato che i
-due metodi sono bravi in cose diverse: HiGHS trova quasi sempre un primo orario (328 casi; CP-SAT 234, e in 94 nessuno
-in 30 secondi), ma se non arriva a zero resta lontano (in media 38 giornate fuori regola); CP-SAT, quando un orario
-ce l'ha, lo migliora meglio. Per questo il primo orario di HiGHS, se ha ancora giornate fuori regola, si passa a
-CP-SAT: se CP-SAT non ne ha ancora uno suo, si ferma e riparte da quello (come «suggerimento»: `AddHint`), nel tempo
-che gli resta. Se ne ha gia' uno suo, continua con il suo. Nei dati del metodo c'è allora `"partito_da": "highs"`;
-la pagina della prova lo dice nella riga di CP-SAT, e il riepilogo dei test notturni conta questi casi e come sono
-finiti. HiGHS intanto continua per conto suo, come prima.
+valido che costa meno tra quelli arrivati; `secondi` e `risolto_da` sono del primo orario arrivato. Un caso che non
+arriva a costo zero, e di cui nessuno dimostra il minimo, usa tutto il tempo.
 
 **Nel sito.**
 - *Pagina della prova*: sotto l'esito una frase («8 giornate di docente su 40 non rispettano la regola sulle ore
@@ -855,8 +841,8 @@ finiti. HiGHS intanto continua per conto suo, come prima.
 - *Pagina dei dati di una scuola*, sezione «Regole»: l'elenco delle regole fisse e delle preferenze, e la scelta
   «La regola sulle ore buche dei docenti è: una preferenza / una regola fissa».
 
-**Sui tempi.** HiGHS, a migliorare, è lento: su un caso da 8 classi dopo 30 secondi restano 25 giornate fuori
-regola su 104. Quanto fa CP-SAT lo misurano i test notturni su GitHub (qui non si può eseguire).
+**Sui tempi.** HiGHS, a rendere minimo un costo, è lento (per questo non lo fa più, se CP-SAT c'è): le misure
+sono nel capitolo 24.
 
 Come è stato provato: il modello di CP-SAT, nei due modi, con il finto risolutore (3.600 orari rovinati: come la
 verifica, e le giornate pagate sono quelle fuori regola); HiGHS nei due modi su casi veri; i due metodi insieme, con

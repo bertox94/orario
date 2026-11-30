@@ -80,7 +80,7 @@ def riepilogo(righe):
     esiti = collections.Counter(r['esito'] for r in righe)
     non_validi = [r for r in righe if r['verificato'] is False or any(m[2] is False for m in r['metodi'].values())]
     contrari = [r for r in righe if r['esito'] == 'contraddizione']
-    t = ['# Test notturni dell\'orario', '',
+    t = ['# Test dell\'orario', '', '## I casi', '',
          '%d casi: %s.' % (len(righe), ', '.join('%d %s' % (q, e) for e, q in esiti.most_common())), '',
          '| Metodo | Risposta certa | Solo lui | Al limite di tempo | Secondi in tutto |', '|---|---|---|---|---|']
     metodi = [n for n in NOMI if any(n in r['metodi'] for r in righe)]
@@ -116,7 +116,7 @@ def riepilogo(righe):
         if due:
             h, p = [r['metodi']['highs'][3] for r in due], [r['metodi']['cpsat'][3] for r in due]
             t += ['', '| Dove tutti e due hanno un orario (%d casi) | HiGHS | CP-SAT |' % len(due), '|---|---|---|',
-                  '| Giornate fuori regola in tutto | %d | %d |' % (sum(h), sum(p)),
+                  '| Giornate fuori dalle preferenze in tutto | %d | %d |' % (sum(h), sum(p)),
                   '| Casi in cui ha l\'orario migliore | %d | %d |' % (sum(1 for a, b in zip(h, p) if a < b), sum(1 for a, b in zip(h, p) if b < a)),
                   '| Casi in cui dimostra il minimo | %d | %d |' % (sum(1 for r in due if r['metodi']['highs'][4]), sum(1 for r in due if r['metodi']['cpsat'][4]))]
         # la staffetta: i casi in cui CP-SAT e' ripartito dal primo orario di HiGHS (insieme.py)
@@ -124,7 +124,7 @@ def riepilogo(righe):
         if passati:
             suo = lambda r, n: r['metodi'][n][3] if r['metodi'][n][3] is not None else 10 ** 9
             t += ['', '**La staffetta.** In %d casi CP-SAT, che non aveva ancora un orario, è ripartito dal primo di '
-                  'HiGHS: in %d è arrivato a zero giornate fuori regola, in %d ha finito con un orario migliore di '
+                  'HiGHS: in %d è arrivato a rispettare tutte le preferenze, in %d ha finito con un orario migliore di '
                   'quello di HiGHS, in %d peggiore.' % (
                       len(passati), sum(1 for r in passati if r['metodi']['cpsat'][3] == 0),
                       sum(1 for r in passati if suo(r, 'cpsat') < suo(r, 'highs')),
