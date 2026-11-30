@@ -55,7 +55,9 @@ LA SCUOLA e' un dizionario:
      "ore_buche": "preferenza" | "obbligo",
      "entrata": "preferenza" | "obbligo", "uscita": "preferenza" | "obbligo",
      "lezioni_al_giorno": 5,
-     "docenti": [[nome, ingresso, uscita, giorno libero], ...],     giorno libero: un giorno, o QUALUNQUE
+     "pesi": {"ore_buche": 1, "entrata": 1, "uscita": 1},          quanto pesa ogni preferenza non rispettata
+     "docenti": [[nome, ingresso, uscita, giorno libero, vincoli], ...],
+                        giorno libero: un giorno, o QUALUNQUE; vincoli: ENTRATA_FISSA + USCITA_FISSA (o 0)
      "materie": [[nome, tipo di aula], ...], "aule": [[nome, tipo], ...],
      "voci": [[classe, docente, codocente o -1, ore, materia], ...]}
 Classi, docenti, materie e aule sono numerati nell'ordine in cui compaiono nel file. Le voci sono in ordine di classe,
@@ -73,9 +75,13 @@ IL FILE DI UN CASO: testo, una riga per cosa, con i campi separati da TAB (le ri
     uscita  preferenza               l'ora di uscita dei docenti, allo stesso modo
     materia  NOME  TIPO              il tipo di aula che la materia chiede
     aula  NOME  TIPO
-    docente  NOME  INGRESSO [USCITA [LIBERO]]
+    peso  REGOLA  N                  quanto pesa una preferenza non rispettata (REGOLA: ore_buche, entrata o
+                                     uscita; N da 1 a 5; se manca: 1)
+    docente  NOME  INGRESSO [USCITA [LIBERO [VINCOLI]]]
                                      ingresso e uscita sono indici di ore (ingresso 0: dalla prima; senza uscita:
-                                     fino alla fine); LIBERO e' il nome di un giorno, o «qualunque» (anche se manca)
+                                     fino alla fine); LIBERO e' il nome di un giorno, o «qualunque» (anche se manca);
+                                     VINCOLI: «entrata», «uscita» o «entrata+uscita»: per questo docente quell'ora
+                                     e' un obbligo anche se per la scuola e' una preferenza
     lezione  CLASSE  ORE  MATERIA  DOCENTE [CODOCENTE]
 Una classe nasce la prima volta che compare in una lezione; la materia e i docenti di una lezione devono essere gia'
 stati dichiarati; piu' righe con la stessa classe, la stessa materia e gli stessi docenti si sommano in una voce sola.
@@ -93,6 +99,10 @@ TETTO_BUCHE = 2   # quando le ore buche sono una preferenza: quante al massimo i
 PREFERENZA, OBBLIGO = 'preferenza', 'obbligo'   # i due modi in cui puo' valere una regola che la scuola puo' allentare
 # le regole che una scuola puo' avere come preferenza: la voce della scuola che lo dice
 ALLENTABILI = ('ore_buche', 'entrata', 'uscita')
+PESO_MASSIMO = 5   # il peso di una preferenza va da 1 a tanto
+# i vincoli di un docente: per lui l'ora di ingresso, o quella di uscita, e' un obbligo anche se per la scuola e' una
+# preferenza (arriva da un'altra scuola, deve andare via). Si sommano.
+ENTRATA_FISSA, USCITA_FISSA = 1, 2
 BUCA = -1   # in una cella dell'orario: l'ora buca
 QUALUNQUE = -2   # il giorno libero di un docente, quando non e' un giorno preciso: lo sceglie il programma
 
@@ -131,30 +141,37 @@ def giornate_fuori_regola(scuola, orario):
     return fuori, len(ore)
 
 
+def fissa(scuola, regola, t):
+    """Per il docente t l'ora di ingresso (regola = 'entrata') o di uscita ('uscita') e' un obbligo: lo e' per tutta
+    la scuola, oppure e' un vincolo suo."""
+    return scuola[regola] == OBBLIGO or bool(scuola['docenti'][t][4] & (ENTRATA_FISSA if regola == 'entrata' else USCITA_FISSA))
+
+
 def giornate_prima_dell_entrata(scuola, orario):
-    """Le giornate in cui un docente ha lezione prima della sua ora di ingresso (regola 3): l'elenco di (docente,
-    giorno, la prima ora in cui ha lezione). Quando l'ingresso e' una preferenza, ognuna costa 1."""
+    """Le giornate in cui un docente ha lezione prima della sua ora di ingresso (regola 3), per i docenti per cui
+    l'ingresso e' una preferenza: l'elenco di (docente, giorno, la prima ora in cui ha lezione). Ognuna costa il
+    peso della preferenza."""
     O, C = len(scuola['ore']), len(scuola['classi'])
     prima = {}   # (docente, giorno) -> la prima ora in cui ha lezione, se e' prima del suo ingresso
     for cella, v in enumerate(orario):
         if v >= 0:
             for t in docenti_della_voce(scuola['voci'][v]):
                 ora = cella // C % O
-                if ora < scuola['docenti'][t][1]:
+                if ora < scuola['docenti'][t][1] and not fissa(scuola, 'entrata', t):
                     prima[t, cella // C // O] = min(ora, prima.get((t, cella // C // O), ora))
     return [(t, g, ora) for (t, g), ora in sorted(prima.items())]
 
 
 def giornate_dopo_l_uscita(scuola, orario):
-    """Le giornate in cui un docente ha lezione dalla sua ora di uscita in poi (regola 3): l'elenco di (docente,
-    giorno, l'ultima ora in cui ha lezione). Quando l'uscita e' una preferenza, ognuna costa 1."""
+    """Le giornate in cui un docente ha lezione dalla sua ora di uscita in poi (regola 3), per i docenti per cui
+    l'uscita e' una preferenza: l'elenco di (docente, giorno, l'ultima ora in cui ha lezione)."""
     O, C = len(scuola['ore']), len(scuola['classi'])
     dopo = {}   # (docente, giorno) -> l'ultima ora in cui ha lezione, se e' dalla sua uscita in poi
     for cella, v in enumerate(orario):
         if v >= 0:
             for t in docenti_della_voce(scuola['voci'][v]):
                 ora = cella // C % O
-                if ora >= scuola['docenti'][t][2]:
+                if ora >= scuola['docenti'][t][2] and not fissa(scuola, 'uscita', t):
                     dopo[t, cella // C // O] = max(ora, dopo.get((t, cella // C // O), ora))
     return [(t, g, ora) for (t, g), ora in sorted(dopo.items())]
 
@@ -165,11 +182,12 @@ def ha_preferenze(scuola):
 
 
 def costo(scuola, orario):
-    """Quanto costa un orario: le giornate di docente che non rispettano una regola che la scuola ha come preferenza
-    (una giornata che ne viola due conta due). Zero: l'orario rispetta anche tutte le preferenze."""
-    return (len(giornate_fuori_regola(scuola, orario)[0]) if scuola['ore_buche'] == PREFERENZA else 0) + \
-           (len(giornate_prima_dell_entrata(scuola, orario)) if scuola['entrata'] == PREFERENZA else 0) + \
-           (len(giornate_dopo_l_uscita(scuola, orario)) if scuola['uscita'] == PREFERENZA else 0)
+    """Quanto costa un orario: le giornate di docente che non rispettano una preferenza, ognuna con il peso di
+    quella preferenza (una giornata che ne viola due conta per tutte e due). Zero: le rispetta tutte."""
+    pesi = scuola['pesi']
+    return (pesi['ore_buche'] * len(giornate_fuori_regola(scuola, orario)[0]) if scuola['ore_buche'] == PREFERENZA else 0) + \
+        pesi['entrata'] * len(giornate_prima_dell_entrata(scuola, orario)) + \
+        pesi['uscita'] * len(giornate_dopo_l_uscita(scuola, orario))
 
 
 def docenti_della_voce(voce):
@@ -204,7 +222,8 @@ def leggi_testo(testo, nome='il caso'):
     scritto bene; `nome` serve solo ai messaggi."""
     giorni, ore, classi, docenti, ingresso, obbligatorie = [], [], [], [], [], 0
     ore_buche = entrata = come_uscita = PREFERENZA
-    uscita, libero = [], []   # (l'uscita None: fino alla fine; il giorno libero ancora come e' scritto)
+    uscita, libero, vincoli = [], [], []   # (l'uscita None: fino alla fine; il giorno libero ancora come e' scritto)
+    pesi = {voce: 1 for voce in ALLENTABILI}
     materie, tipo_materia, aule, tipo_aula = [], [], [], []
     voci = {}   # (classe, docente, codocente, materia) -> ore
 
@@ -235,7 +254,11 @@ def leggi_testo(testo, nome='il caso'):
                 ok = i >= 0 and len(campi[2].encode()) <= MAX_NOME
                 if ok:
                     tipi[i:i + 1] = [campi[2]]
-            elif cosa == 'docente' and n in (3, 4, 5):
+            elif cosa == 'peso' and n == 3:
+                ok = campi[1] in pesi and 1 <= int(campi[2]) <= PESO_MASSIMO
+                if ok:
+                    pesi[campi[1]] = int(campi[2])
+            elif cosa == 'docente' and n in (3, 4, 5, 6):
                 # un docente nuovo, oppure uno gia' visto a cui si cambiano ingresso, uscita e giorno libero
                 t = _posto(docenti, campi[1], MAX_DOCENTI, True)
                 ok = t >= 0
@@ -243,6 +266,9 @@ def leggi_testo(testo, nome='il caso'):
                     ingresso[t:t + 1] = [int(campi[2])]
                     uscita[t:t + 1] = [int(campi[3]) if n > 3 else None]
                     libero[t:t + 1] = [campi[4] if n > 4 else 'qualunque']
+                    suoi = campi[5].split('+') if n > 5 else []
+                    ok = all(x in ('entrata', 'uscita') for x in suoi)
+                    vincoli[t:t + 1] = [ENTRATA_FISSA * ('entrata' in suoi) + USCITA_FISSA * ('uscita' in suoi)]
             elif cosa == 'lezione' and n in (5, 6):
                 # classe, ore, materia, docente e forse codocente: i due di una coppia devono essere diversi
                 k = _posto(classi, campi[1], MAX_CLASSI, True)
@@ -298,7 +324,8 @@ def leggi_testo(testo, nome='il caso'):
             'ore_per_una_buca': ORE_PER_UNA_BUCA, 'lezioni_al_giorno': LEZIONI_AL_GIORNO,
             'tetto_buche': TETTO_BUCHE, 'ore_buche': ore_buche, 'entrata': entrata,
             'uscita': come_uscita,
-            'docenti': [[docente, ingresso[t], uscita[t], libero[t]] for t, docente in enumerate(docenti)],
+            'pesi': pesi,
+            'docenti': [[docente, ingresso[t], uscita[t], libero[t], vincoli[t]] for t, docente in enumerate(docenti)],
             'materie': [list(x) for x in zip(materie, tipo_materia)], 'aule': [list(x) for x in zip(aule, tipo_aula)],
             'voci': [[k, a, b, quante, m] for (k, a, b, m), quante in sorted(voci.items())]}
 
@@ -310,9 +337,11 @@ def scrivi(scuola):
              'ore_buche\t%s' % scuola['ore_buche'], 'entrata\t%s' % scuola['entrata'], 'uscita\t%s' % scuola['uscita']]
     righe += ['materia\t%s\t%s' % tuple(m) for m in scuola['materie']]
     righe += ['aula\t%s\t%s' % tuple(a) for a in scuola['aule']]
-    for nome, ingresso, uscita, libero in docenti:
+    righe += ['peso\t%s\t%d' % (voce, scuola['pesi'][voce]) for voce in ALLENTABILI if scuola['pesi'][voce] != 1]
+    for nome, ingresso, uscita, libero, suoi in docenti:
         giorno = 'qualunque' if libero == QUALUNQUE else giorni[libero]
-        righe.append('docente\t%s\t%d\t%d\t%s' % (nome, ingresso, uscita, giorno))
+        suoi = '+'.join(x for x, bit in (('entrata', ENTRATA_FISSA), ('uscita', USCITA_FISSA)) if suoi & bit)
+        righe.append('docente\t%s\t%d\t%d\t%s' % (nome, ingresso, uscita, giorno) + ('\t' + suoi if suoi else ''))
     for k, a, b, ore, m in scuola['voci']:
         righe.append('\t'.join(['lezione', scuola['classi'][k], str(ore), scuola['materie'][m][0], docenti[a][0]]
                                + ([docenti[b][0]] if b >= 0 else [])))

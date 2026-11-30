@@ -7,9 +7,12 @@ pagina mostra e modifica, con i nomi scritti per esteso (non i numeri che usa il
      "ore_buche": "preferenza" | "obbligo"     le ore buche dei docenti (orario/scuola.py, regola 6)
      "entrata", "uscita": "preferenza" | "obbligo"   l'ora di entrata e quella di uscita dei docenti (regola 3)
      "materie": [[nome, tipo di aula], ...], "aule": [[nome, tipo], ...],
-     "docenti": [[nome, ingresso, uscita, giorno libero], ...]
+     "pesi": {"ore_buche": 1, "entrata": 1, "uscita": 1}   quanto pesa ogni preferenza non rispettata (da 1 a 5)
+     "docenti": [[nome, ingresso, uscita, giorno libero, vincoli], ...]
          ingresso e uscita sono indici di ore (insegna nelle ore da `ingresso` a `uscita - 1`); il giorno libero e' il
-         nome di un giorno, o "qualunque" (lo sceglie il programma): ogni docente ne ha uno
+         nome di un giorno, o "qualunque" (lo sceglie il programma): ogni docente ne ha uno; i vincoli: "",
+         "entrata", "uscita" o "entrata+uscita": per lui quell'ora e' un obbligo anche se per la scuola e' una
+         preferenza
      "lezioni": [[classe, materia, docente, codocente o "", ore], ...]}
 
 Il percorso:
@@ -26,6 +29,8 @@ from orario import scuola as _scuola
 from . import archivio
 
 GIORNI, ORE, OBBLIGATORIE = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'], ['08', '09', '10', '11', '12', '13'], 5
+PESI = {voce: 1 for voce in _scuola.ALLENTABILI}   # i pesi delle preferenze, se non si scelgono
+VINCOLI = ('', 'entrata', 'uscita', 'entrata+uscita')   # i vincoli di un docente, come si scrivono (indice: scuola.py)
 
 
 def _file(numero):
@@ -36,8 +41,8 @@ def vuota():
     """I dati di una scuola nuova: la settimana di sei giorni di sei ore, e nient'altro."""
     return {'giorni': list(GIORNI), 'ore': list(ORE), 'obbligatorie': OBBLIGATORIE,
             'ore_buche': _scuola.PREFERENZA,
-            'entrata': _scuola.PREFERENZA, 'uscita': _scuola.PREFERENZA, 'materie': [], 'aule': [],
-            'docenti': [], 'lezioni': []}
+            'entrata': _scuola.PREFERENZA, 'uscita': _scuola.PREFERENZA, 'pesi': dict(PESI),
+            'materie': [], 'aule': [], 'docenti': [], 'lezioni': []}
 
 
 def da_testo(testo):
@@ -47,9 +52,9 @@ def da_testo(testo):
     nome = [d[0] for d in s['docenti']]
     return {'giorni': s['giorni'], 'ore': s['ore'], 'obbligatorie': s['obbligatorie'],
             'ore_buche': s['ore_buche'], 'entrata': s['entrata'],
-            'uscita': s['uscita'],
+            'uscita': s['uscita'], 'pesi': s['pesi'],
             'materie': s['materie'],
-            'aule': s['aule'], 'docenti': [[d[0], d[1], d[2], giorno[d[3]]] for d in s['docenti']],
+            'aule': s['aule'], 'docenti': [[d[0], d[1], d[2], giorno[d[3]], VINCOLI[d[4]]] for d in s['docenti']],
             'lezioni': [[s['classi'][k], s['materie'][m][0], nome[a], nome[b] if b >= 0 else '', ore]
                         for k, a, b, ore, m in s['voci']]}
 
@@ -74,8 +79,10 @@ def _pulisci(dati):
                 'uscita': _scuola.OBBLIGO if dati.get('uscita') == _scuola.OBBLIGO else _scuola.PREFERENZA,
                 'materie': [[nome(m), nome(t)] for m, t in dati['materie']],
                 'aule': [[nome(a), nome(t)] for a, t in dati['aule']],
-                'docenti': [[nome(d), intero(entra), intero(esce), nome(libero)]
-                            for d, entra, esce, libero in dati['docenti']],
+                'pesi': {voce: max(1, min(intero((dati.get('pesi') or {}).get(voce, 1)), _scuola.PESO_MASSIMO))
+                         for voce in PESI},
+                'docenti': [[nome(d[0]), intero(d[1]), intero(d[2]), nome(d[3]),
+                             d[4] if len(d) > 4 and d[4] in VINCOLI else ''] for d in dati['docenti']],
                 'lezioni': [[nome(k), nome(m), nome(a), nome(b), intero(ore)] for k, m, a, b, ore in dati['lezioni']]}
     except (KeyError, TypeError, ValueError):
         raise ValueError('I dati della scuola non sono scritti come devono.')
@@ -103,7 +110,7 @@ def problemi(dati):
             p.append('%s chiede un\'aula di tipo «%s», e non ce n\'è nessuna.' % (materia, tipo or '?'))
     # i docenti: l'uscita dopo l'ingresso, e il giorno libero che sia un giorno
     docenti = {d[0] for d in dati['docenti']}
-    for nome, entra, esce, libero in dati['docenti']:
+    for nome, entra, esce, libero, _ in dati['docenti']:
         if not 0 <= entra < esce <= len(ore):
             p.append('%s: l\'uscita deve venire dopo l\'entrata.' % (nome or 'Un docente'))
         if 0 < esce < len(ore) - _scuola.USCITA_IN_ANTICIPO:
@@ -145,9 +152,10 @@ def testo(dati):
              'obbligatorie\t%d' % dati['obbligatorie'], 'ore_buche\t%s' % dati.get('ore_buche', _scuola.PREFERENZA),
              'entrata\t%s' % dati.get('entrata', _scuola.PREFERENZA),
              'uscita\t%s' % dati.get('uscita', _scuola.PREFERENZA)]
+    righe += ['peso\t%s\t%d' % (voce, peso) for voce, peso in sorted(dati.get('pesi', PESI).items()) if peso != 1]
     righe += ['materia\t%s\t%s' % tuple(m) for m in dati['materie']]
     righe += ['aula\t%s\t%s' % tuple(a) for a in dati['aule']]
-    righe += ['docente\t%s\t%d\t%d\t%s' % tuple(d) for d in dati['docenti']]
+    righe += ['docente\t%s\t%d\t%d\t%s' % tuple(d[:4]) + ('\t' + d[4] if d[4] else '') for d in dati['docenti']]
     righe += ['\t'.join(['lezione', classe, str(quante), materia, docente] + ([codocente] if codocente else []))
               for classe, materia, docente, codocente, quante in dati['lezioni']]
     return '\n'.join(righe) + '\n'
@@ -163,6 +171,9 @@ def scuola(numero):
         for docente in s['dati']['docenti']:
             if docente[3] == 'nessuno':
                 docente[3] = 'qualunque'
+            if len(docente) < 5:   # (salvata prima che ci fossero i vincoli dei docenti)
+                docente.append('')
+        s['dati'].setdefault('pesi', dict(PESI))
     return s
 
 

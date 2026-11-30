@@ -63,7 +63,7 @@ import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import coo_matrix
 
-from .scuola import (BUCA, OBBLIGO, PREFERENZA, QUALUNQUE, costo as costo_di, docenti_della_voce,
+from .scuola import (BUCA, OBBLIGO, PREFERENZA, QUALUNQUE, costo as costo_di, docenti_della_voce, fissa,
                      giornate_dopo_l_uscita, giornate_fuori_regola, giornate_prima_dell_entrata, ha_preferenze)
 
 TROVATO, IMPOSSIBILE, LIMITE_DI_TEMPO = 'trovato', 'impossibile', 'limite di tempo'
@@ -83,7 +83,8 @@ class _Conti:
         `uscita`: lo stesso per l'ora di uscita.
         `obbligati`: i docenti per cui queste tre regole valgono comunque come OBBLIGO (vedi _buona_partenza)."""
         self.buche, self.entrata, self.uscita, self.obbligati = buche, entrata, uscita, frozenset(obbligati)
-        self.pagate = []   # con PREFERENZA: il posto delle incognite «questa giornata non rispetta la regola»
+        self.pagate = []   # con PREFERENZA: il posto delle incognite «questa giornata non rispetta la regola»...
+        self.pesi = []     # ...e quanto pesa ognuna (il peso della sua preferenza: scuola['pesi'])
         self.scuola = scuola
         self.G, self.O, self.C = len(scuola['giorni']), len(scuola['ore']), len(scuola['classi'])
         self.H = self.G * self.O                       # le ore della settimana
@@ -113,8 +114,11 @@ class _Conti:
         self.incognite += len(self.con_un_libero) * self.G
 
     def modo(self, regola, t):
-        """Come vale per il docente t una delle tre regole che si possono allentare ('buche', 'entrata', 'uscita')."""
-        return OBBLIGO if t in self.obbligati else getattr(self, regola)
+        """Come vale per il docente t una delle tre regole che si possono allentare ('buche', 'entrata', 'uscita'):
+        un obbligo se lui e' tra gli obbligati, o se quell'ora e' un vincolo suo (scuola.fissa)."""
+        if t in self.obbligati or (regola != 'buche' and fissa(self.scuola, regola, t)):
+            return OBBLIGO
+        return getattr(self, regola)
 
     # il posto di un'incognita
     def x(self, v, g, h): return v * self.H + g * self.O + h                  # la voce v in quell'ora
@@ -191,6 +195,7 @@ class _Conti:
                     for termini in presto:
                         regola(termini + [(self.incognite, -1)], -1, 0)
                     self.pagate.append(self.incognite)
+                    self.pesi.append(self.scuola['pesi']['entrata'])
                     self.incognite += 1
         # regola 3, l'ora di uscita come preferenza: allo stesso modo, per le lezioni dall'uscita in poi
         for t in range(T):
@@ -200,6 +205,7 @@ class _Conti:
                     for termini in tardi:
                         regola(termini + [(self.incognite, -1)], -1, 0)
                     self.pagate.append(self.incognite)
+                    self.pesi.append(self.scuola['pesi']['uscita'])
                     self.incognite += 1
         # regola 6, le ore di lezione di un docente in un giorno, in tutte le classi: al massimo `lezioni`. E regola 3,
         # il giorno libero qualunque, nella stessa riga: se f dice che il giorno e' libero, le lezioni sono zero
@@ -231,6 +237,7 @@ class _Conti:
                     pagata = self.incognite
                     self.incognite += 1
                     self.pagate.append(pagata)
+                    self.pesi.append(self.scuola['pesi']['ore_buche'])
                 for a in range(O):
                     for b in range(a + 2, O):
                         estremi = lezione[a] + lezione[b]
@@ -342,7 +349,7 @@ def _chiedi(conti, tempo):
     massimo = conti.vietate()                   # passo 3
     n = conti.incognite
     costo = np.zeros(n)
-    costo[conti.pagate] = 1
+    costo[conti.pagate] = conti.pesi
     r = milp(costo, constraints=LinearConstraint(tabella, minimi, massimi), integrality=np.ones(n),
              bounds=Bounds(np.zeros(n), massimo), options={'time_limit': max(tempo, 1)})
     if r.status == 2:                  # nessuna risposta rispetta tutte le regole: e' dimostrato
@@ -482,7 +489,7 @@ def accetta(scuola, orario):
     minimo = np.zeros(conti.incognite)
     minimo[:scelte] = massimo[:scelte] = fisso[:scelte]
     costo = np.zeros(conti.incognite)
-    costo[conti.pagate] = 1
+    costo[conti.pagate] = conti.pesi
     r = milp(costo, constraints=LinearConstraint(tabella, minimi, massimi), integrality=np.ones(conti.incognite),
              bounds=Bounds(minimo, massimo), options={'time_limit': 60})
     if r.status != 0:

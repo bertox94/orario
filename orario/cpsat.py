@@ -27,7 +27,7 @@ import time
 
 from ortools.sat.python import cp_model
 
-from .scuola import BUCA, PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce, ha_preferenze
+from .scuola import BUCA, PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce, fissa, ha_preferenze
 
 TROVATO, IMPOSSIBILE, LIMITE_DI_TEMPO = 'trovato', 'impossibile', 'limite di tempo'
 
@@ -45,11 +45,10 @@ def modello(scuola, cp=cp_model):
     x = {}
     for v in range(V):
         suoi = [docenti[t] for t in docenti_di[v]]
-        ingresso, uscita = max(d[1] for d in suoi), min(d[2] for d in suoi)
-        if scuola['entrata'] == PREFERENZA:
-            ingresso = 0   # (l'ingresso come preferenza: prima si puo', e costa: vedi sotto)
-        if scuola['uscita'] == PREFERENZA:
-            uscita = O     # (lo stesso per l'uscita)
+        # (l'ingresso e l'uscita contano qui solo per i docenti per cui sono un obbligo; per gli altri sono una
+        # preferenza: prima e dopo si puo', e costa: vedi sotto)
+        ingresso = max([docenti[t][1] for t in docenti_di[v] if fissa(scuola, 'entrata', t)], default=0)
+        uscita = min([docenti[t][2] for t in docenti_di[v] if fissa(scuola, 'uscita', t)], default=O)
         for g in range(G):
             if any(d[3] == g for d in suoi):
                 continue
@@ -103,7 +102,9 @@ def modello(scuola, cp=cp_model):
             costa = int(bool(ore) and not poche <= buche <= tante)
             if not costa or (preferenza and buche <= scuola['tetto_buche']):
                 giornate.append(tuple(int(h in ore) for h in range(O)) + (costa,))
-    pagate = []   # con la preferenza: per ogni docente e giorno, l'incognita «questa giornata non rispetta la regola»
+    # con delle preferenze: per ogni docente e giorno l'incognita «questa giornata non rispetta la regola», per il
+    # peso di quella preferenza
+    pagate = []
 
     for t in range(T):
         classi_sue = sorted({voci[v][0] for v in voci_del_docente[t]})
@@ -124,7 +125,7 @@ def modello(scuola, cp=cp_model):
             possibili = [gi for gi in giornate if not any(gi[h] for h in range(O) if h not in presenti)]
             if preferenza:
                 paga = m.NewBoolVar('p_%d_%d' % (t, g))
-                pagate.append(paga)
+                pagate.append(scuola['pesi']['ore_buche'] * paga)
                 m.AddAllowedAssignments([y[h] for h in presenti] + [paga],
                                         sorted({tuple(gi[h] for h in presenti) + (gi[O],) for gi in possibili}))
             else:
@@ -132,16 +133,16 @@ def modello(scuola, cp=cp_model):
                                         sorted({tuple(gi[h] for h in presenti) for gi in possibili}))
             # regola 3, l'ora di ingresso come preferenza: «pagata» se quel giorno ha una lezione prima dell'ingresso
             presto = [y[h] for h in range(min(docenti[t][1], O)) if y[h] is not None]
-            if scuola['entrata'] == PREFERENZA and presto:
+            if presto and not fissa(scuola, 'entrata', t):
                 paga = m.NewBoolVar('pe_%d_%d' % (t, g))
                 m.AddMaxEquality(paga, presto)
-                pagate.append(paga)
+                pagate.append(scuola['pesi']['entrata'] * paga)
             # e l'ora di uscita, allo stesso modo: «pagata» se quel giorno ha una lezione dall'uscita in poi
             tardi = [y[h] for h in range(docenti[t][2], O) if y[h] is not None]
-            if scuola['uscita'] == PREFERENZA and tardi:
+            if tardi and not fissa(scuola, 'uscita', t):
                 paga = m.NewBoolVar('pu_%d_%d' % (t, g))
                 m.AddMaxEquality(paga, tardi)
-                pagate.append(paga)
+                pagate.append(scuola['pesi']['uscita'] * paga)
             # w: quel giorno insegna (per il giorno libero qualunque)
             w = m.NewBoolVar('w_%d_%d' % (t, g))
             m.AddMaxEquality(w, [y[h] for h in presenti])

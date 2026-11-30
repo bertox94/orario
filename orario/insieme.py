@@ -10,8 +10,9 @@ Che cosa esce (lo «stato dei metodi», che finisce nello stato scritto da __mai
      "risolto_da": nome del metodo che ha dato per primo una risposta certa (se c'e'),
      "secondi": quando e' arrivata quella risposta (o, se non c'e', quando hanno finito tutti),
      "orario", "aule", "verifica": del migliore orario trovato (il primo, se le ore buche sono un obbligo),
-     "costo", "giornate", "ottimo": con le ore buche come preferenza (scuola.py): quante giornate di docente non
-         rispettano la regola, su quante, e se e' dimostrato che meno di cosi' non si puo',
+     "costo", "fuori", "giornate", "ottimo": con delle preferenze (scuola.py): il costo dell'orario (le giornate di
+         docente fuori da una preferenza, pesate), quante sono, su quante giornate di lezione, e se e' dimostrato
+         che meno di cosi' non si puo',
      "metodi": {nome: {"esito", "secondi", "verificato", "costo", "ottimo", "partito_da"}, ...}}
 Un metodo puo' anche risultare «non installato» (manca OR-Tools: si va avanti con l'altro), «errore», o «fermato»
 (l'altro aveva gia' l'orario migliore possibile).
@@ -115,14 +116,15 @@ def risolvi(scuola, tempo=300, a_ogni_passo=None):
             # ogni orario trovato si ricontrolla, di chiunque sia; con le ore buche come preferenza ha un costo
             controllo = verifica.verifica(scuola, orario, aule)
             suo['verificato'] = bool(controllo['ok'])
-            costo = controllo.get('preferenze', {}).get('fuori')
+            costo = controllo.get('preferenze', {}).get('costo')
             if costo is not None:
                 suo.update(costo=costo, ottimo=bool(ottimo) or costo == 0)
             # nello stato va l'orario migliore: il primo valido, e poi ogni orario valido che costa meno
             if controllo['ok'] and ('orario' not in stato or (costo is not None and costo < stato['costo'])):
                 stato.update(orario=orario, aule=aule, verifica=controllo)
                 if costo is not None:
-                    stato.update(costo=costo, giornate=controllo['preferenze']['giornate'])
+                    stato.update(costo=costo, fuori=controllo['preferenze']['fuori'],
+                                 giornate=controllo['preferenze']['giornate'])
                 if 'trovato_a' not in stato:
                     stato.update(trovato_a=adesso, trovato_da=nome)
             elif 'orario' not in stato:

@@ -6,7 +6,7 @@ una cella (prime ore, ora buca, ingresso e uscita, giorno libero preciso, una cl
 li'; quello che riguarda la giornata di un docente (le ore in una classe e se sono di seguito, le classi, le ore di
 lezione, le ore buche) alla fine di ogni giorno; il giorno libero qualunque e le ore di ogni voce alla fine.
 """
-from .scuola import (PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce,
+from .scuola import (PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce, fissa,
                      giornate_dopo_l_uscita, giornate_fuori_regola, giornate_prima_dell_entrata, ha_preferenze)
 
 # le otto regole (scuola.py), nell'ordine in cui compaiono nel risultato
@@ -26,8 +26,8 @@ def regole(scuola):
     return ('ogni lezione fa le sue ore, nella sua classe',
             'un docente è in una sola classe per volta',
             'un docente insegna solo quando è a scuola: %s%snon nel giorno libero' % (
-                '' if s['entrata'] == PREFERENZA else 'dopo l\'ingresso, ',
-                '' if s['uscita'] == PREFERENZA else 'prima dell\'uscita, '),
+                'dopo l\'ingresso (chi lo ha come vincolo), ' if s['entrata'] == PREFERENZA else 'dopo l\'ingresso, ',
+                'prima dell\'uscita (chi la ha come vincolo), ' if s['uscita'] == PREFERENZA else 'prima dell\'uscita, '),
             'in una classe, in un giorno, un docente fa al massimo %d ore, di seguito' % s['ore_di_seguito'],
             materie,
             'in un giorno un docente fa al massimo %d ore di lezione; %s' % (s['lezioni_al_giorno'], buche),
@@ -48,8 +48,9 @@ def verifica(scuola, orario, aule):
     primo punto in cui non lo e'.
     Quando la scuola ha delle regole come preferenza (scuola.py: le ore buche, l'ora di ingresso, l'ora di uscita), quelle non
     rendono l'orario non valido (delle ore buche resta tassativo il tetto), e nel risultato c'e' anche
-    "preferenze": {"fuori": quante giornate di docente non rispettano una preferenza (il costo dell'orario),
-    "giornate": su quante giornate di lezione, "elenco": [{"regola", "fuori", "dove": le prime 30 in parole}, ...]}."""
+    "preferenze": {"fuori": quante giornate di docente non rispettano una preferenza, "costo": le stesse, ognuna
+    con il peso della sua preferenza (e' quello che si rende minimo), "giornate": su quante giornate di lezione,
+    "elenco": [{"regola", "peso", "fuori", "dove": le prime 30 in parole}, ...]}."""
     giorni, ore, classi, docenti, voci = (scuola[x] for x in ('giorni', 'ore', 'classi', 'docenti', 'voci'))
     G, O, C, T = len(giorni), len(ore), len(classi), len(docenti)
     controlli = [[regola, 1, ''] for regola in regole(scuola)]
@@ -106,10 +107,10 @@ def verifica(scuola, orario, aule):
                             giorni[g], ore[o], docenti[t][0], classi[dove_e[t]], classi[k]))
                     dove_e[t] = k
                     sue_materie.setdefault(t, set()).add(voci[v][4])
-                    if o < docenti[t][1] and scuola['entrata'] != PREFERENZA:
+                    if o < docenti[t][1] and fissa(scuola, 'entrata', t):
                         non_rispettata(A_SCUOLA, '%s: %s c\'è, ma entra alle %s' % (
                             qui, docenti[t][0], ore[docenti[t][1]]))
-                    if o >= docenti[t][2] and scuola['uscita'] != PREFERENZA:
+                    if o >= docenti[t][2] and fissa(scuola, 'uscita', t):
                         non_rispettata(A_SCUOLA, '%s: %s c\'è, ma esce dopo le %s' % (
                             qui, docenti[t][0], ore[docenti[t][2] - 1]))
                     if g == docenti[t][3]:
@@ -164,25 +165,28 @@ def verifica(scuola, orario, aule):
                 chi, classi[k], fatte[v], quante))
     risultato = {'ok': int(all(c[1] for c in controlli)), 'controlli': controlli}
     # le preferenze: le giornate di docente che non rispettano una regola che la scuola ha come preferenza (non
-    # tolgono la validita'). `fuori` e' il costo dell'orario; `elenco` lo divide per regola
+    # tolgono la validita'). `fuori` dice quante sono, `costo` le pesa (e' quello che si rende minimo), `elenco` le
+    # divide per regola
     if ha_preferenze(scuola):
-        elenco = []
+        elenco, pesi = [], scuola['pesi']
         _, giornate_in_tutto = giornate_fuori_regola(scuola, orario)
         if scuola['ore_buche'] == PREFERENZA:
             fuori = giornate_fuori_regola(scuola, orario)[0]
-            elenco.append({'regola': preferenza_in_parole(scuola), 'fuori': len(fuori),
+            elenco.append({'regola': preferenza_in_parole(scuola), 'fuori': len(fuori), 'peso': pesi['ore_buche'],
                            'dove': ['%s, %s: %d ore di lezione, %d ore buche' % (docenti[t][0], giorni[g], quante, buche)
                                     for t, g, quante, buche in fuori[:30]]})
         if scuola['entrata'] == PREFERENZA:
             fuori = giornate_prima_dell_entrata(scuola, orario)
             elenco.append({'regola': 'un docente non ha lezione prima della sua ora di ingresso', 'fuori': len(fuori),
+                           'peso': pesi['entrata'],
                            'dove': ['%s, %s: lezione alle %s, entra alle %s' % (
                                docenti[t][0], giorni[g], ore[ora], ore[docenti[t][1]]) for t, g, ora in fuori[:30]]})
         if scuola['uscita'] == PREFERENZA:
             fuori = giornate_dopo_l_uscita(scuola, orario)
             elenco.append({'regola': 'un docente non ha lezione dopo la sua ora di uscita', 'fuori': len(fuori),
+                           'peso': pesi['uscita'],
                            'dove': ['%s, %s: lezione alle %s, esce dopo le %s' % (
                                docenti[t][0], giorni[g], ore[ora], ore[docenti[t][2] - 1]) for t, g, ora in fuori[:30]]})
         risultato['preferenze'] = {'fuori': sum(e['fuori'] for e in elenco), 'giornate': giornate_in_tutto,
-                                   'elenco': elenco}
+                                   'costo': sum(e['fuori'] * e['peso'] for e in elenco), 'elenco': elenco}
     return risultato

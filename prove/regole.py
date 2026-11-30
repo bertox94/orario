@@ -15,7 +15,8 @@ lei. Il test cerca proprio questo disaccordo:
 3. se ne scelgono alcuni: quelli rimasti giusti, e per ogni regola quelli che violano SOLO quella (sono i piu'
    utili: chi li rifiuta lo fa per quella regola, non per un'altra), piu' alcuni che ne violano diverse;
 4. ogni orario scelto si fa giudicare ai due metodi. Devono dire come la verifica: accettato o rifiutato;
-5. con le ore buche come preferenza i tre devono anche contare lo stesso numero di giornate fuori dalla preferenza.
+5. con delle preferenze i tre devono anche dare all'orario lo stesso costo (le giornate fuori da una preferenza,
+   ognuna con il suo peso).
 Una regola per cui non si trova nemmeno un orario che viola solo lei non e' stata messa alla prova: e' un allarme.
 
 Meta' delle scuole si provano con tutte le regole come obbligo, meta' con quelle che una scuola puo' allentare (le
@@ -75,7 +76,7 @@ def rovina(s, orario, caso):
 
 
 def giudizio_della_verifica(s, conti, orario):
-    """Che cosa dice la verifica: (le regole violate, le giornate fuori dalla preferenza o None). Le aule di ogni
+    """Che cosa dice la verifica: (le regole violate, il costo dell'orario o None). Le aule di ogni
     lezione le sceglie lo stesso passaggio che le sceglie per un orario vero; se non bastano, e' violata la regola 8."""
     from orario import verifica
     try:
@@ -86,7 +87,7 @@ def giudizio_della_verifica(s, conti, orario):
     violate = [i for i, c in enumerate(v['controlli'][:7]) if not c[1]]
     if aule is None or not v['controlli'][7][1]:
         violate.append(7)
-    return violate, v.get('preferenze', {}).get('fuori')
+    return violate, v.get('preferenze', {}).get('costo')
 
 
 def esegui():
@@ -107,6 +108,11 @@ def esegui():
         s = dict(scuola.leggi_testo(genera.genera(seme, classi, bool(ritardi))), ore_buche=modo, entrata=modo, uscita=modo)
         if modo == scuola.OBBLIGO:
             s['materie_al_giorno'] = MATERIE   # (il massimo di materie al giorno, abbassato: vedi in cima)
+        else:
+            # con le preferenze: pesi diversi tra loro, e un docente su tre con l'ingresso o l'uscita come vincolo suo
+            s['pesi'] = {'ore_buche': 1, 'entrata': 3, 'uscita': 2}
+            s['docenti'] = [d[:4] + [(0, scuola.ENTRATA_FISSA, scuola.USCITA_FISSA)[t % 3]]
+                            for t, d in enumerate(s['docenti'])]
         _, giusto, *_ = esatto.risolvi(s, 30, migliora=False)   # (basta un orario giusto: non serve il migliore)
         if not giusto:
             continue
@@ -148,7 +154,7 @@ def esegui():
                     if costo == fuori:
                         r['preferenza'][m] += 1
                     else:
-                        r['diversi'].append('%s, orario %d: la verifica conta %d giornate fuori dalla preferenza, %s %s'
+                        r['diversi'].append('%s, orario %d: per la verifica questo orario costa %d, per %s %s'
                                             % (nome, n, fuori, m, costo))
         print('%s: fatto (%d orari finora, %d disaccordi)' % (nome, r['orari'], len(r['diversi'])), flush=True)
     return r

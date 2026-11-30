@@ -91,7 +91,9 @@ function mostraCosto(s) {
   p.hidden = s.costo === undefined;
   if (s.costo === undefined) return;
   const quanto = s.costo === 0 ? 'Rispettate tutte le regole fisse e anche tutte le preferenze: meglio di così non si può.'
-    : `Rispettate tutte le regole fisse. Le preferenze non sono rispettate in ${numero(s.costo)} giornate di docente su ${numero(s.giornate)}.`;
+    : `Rispettate tutte le regole fisse. Le preferenze non sono rispettate in ${numero(s.fuori === undefined ? s.costo : s.fuori)} giornate di docente su ${numero(s.giornate)}` +
+      // (con pesi diversi da 1 il costo, cioe' quello che si rende minimo, non e' il numero delle giornate)
+      (s.fuori !== undefined && s.fuori !== s.costo ? ` (costo, con i pesi: ${numero(s.costo)}).` : '.');
   const dopo = s.costo === 0 ? '' : s.ottimo ? ' È dimostrato che meno di così non si può.'
     : s.gira ? ' I due metodi stanno ancora cercando un orario migliore: con «Ferma» si tiene questo.'
     : s.finita ? ` La ricerca è stata ${s.finita}: forse si può fare meglio.` : ' Il tempo è finito: forse si può fare meglio.';
@@ -108,7 +110,7 @@ function mostraMetodi(s) {
   // (sempre nello stesso ordine: prima HiGHS, poi CP-SAT)
   t.innerHTML = '<tbody>' + Object.keys(NOMI_METODI).filter(nome => s.metodi[nome]).map(nome => [nome, s.metodi[nome]]).map(([nome, m]) =>
     `<tr><th>${esc(NOMI_METODI[nome] || nome)}</th><td>${etichetta(m.esito)}${m.verificato === false ? '<span class="male">non valido</span>' : ''}</td>` +
-    `<td class="nota">${m.costo === undefined ? '' : m.costo === 0 ? 'tutte le preferenze rispettate' : numero(m.costo) + ' giornate fuori dalle preferenze' + (m.ottimo ? ' (il minimo)' : '')}</td>` +
+    `<td class="nota">${m.costo === undefined ? '' : m.costo === 0 ? 'tutte le preferenze rispettate' : 'costo ' + numero(m.costo) + (m.ottimo ? ' (il minimo)' : '')}</td>` +
     `<td class="num">${['in corso', 'non installato'].includes(m.esito) ? '' : m.secondi.toFixed(1).replace('.', ',') + ' s'}</td>` +
     `<td class="nota">${[s.risolto_da === nome ? 'ha risposto per primo' : '', m.esito === 'fermato' ? 'l\'altro aveva già l\'orario migliore possibile' : '', m.partito_da ? 'ripartito dall\'orario di ' + (NOMI_METODI[m.partito_da] || m.partito_da) : ''].filter(Boolean).join('; ')}</td></tr>`).join('') + '</tbody>';
 }
@@ -127,7 +129,7 @@ function mostraVerifica(v) {
       `<td class="nota">${esc(dove)}</td></tr>`).join('') + '</tbody></table>' +
     // le preferenze: per ognuna, in quante giornate di docente non e' rispettata (non rendono l'orario non valido)
     (pr ? '<h3>Preferenze</h3><table class="dati"><tbody>' + elenco.map(e =>
-        `<tr><td class="${e.fuori ? 'forse' : 'si'}">${e.fuori ? numero(e.fuori) : '✓'}</td><td>${esc(e.regola)}` +
+        `<tr><td class="${e.fuori ? 'forse' : 'si'}">${e.fuori ? numero(e.fuori) : '✓'}</td><td>${esc(e.regola)}${e.peso > 1 ? ` <span class="nota">(peso ${e.peso})</span>` : ''}` +
         (e.fuori ? `<details><summary>Le giornate che non la rispettano${e.fuori > e.dove.length ? ' (le prime ' + e.dove.length + ')' : ''}</summary>` +
           `<p class="nota">${e.dove.map(esc).join('<br>')}</p></details>` : '') + '</td>' +
         `<td class="nota">${e.fuori ? `${numero(e.fuori)} giornate di docente su ${numero(pr.giornate)} non la rispettano` : 'rispettata in tutte le giornate'}</td></tr>`).join('') +

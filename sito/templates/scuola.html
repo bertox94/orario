@@ -45,7 +45,7 @@
       <td class="nota">{{ i.inizio|data }}</td>
       <td><span class="esito esito-{{ (t.esito or 'in corso')|replace(' ', '-') }}">{{ t.esito or 'in corso' }}</span>
         {% if t.verifica and not t.verifica.ok %}<span class="nota male">non valido</span>{% endif %}
-        {% if t.costo is defined %}<span class="nota">{{ 'tutte le preferenze rispettate' if not t.costo else '%d giornate di docente fuori dalle preferenze'|format(t.costo) }}</span>{% endif %}</td>
+        {% if t.costo is defined %}<span class="nota">{{ 'tutte le preferenze rispettate' if not t.costo else '%d giornate di docente fuori dalle preferenze'|format(t.fuori if t.fuori is defined else t.costo) }}</span>{% endif %}</td>
       <td class="num">{{ ('%.1f s'|format(t.secondi))|replace('.', ',') if t.secondi is defined and t.secondi is not none }}</td>
       <td>{% if not t.gira %}<form method="post" action="{{ url_for('elimina', n=i.numero) }}" class="elimina-prova">
         <button class="secondario piccolo">Elimina</button></form>{% endif %}</td>
@@ -96,9 +96,9 @@ const tabella = (intestazioni, righe, aggiungi) => (righe.length ? '<div class="
 // Di ognuna: la spiegazione, le righe che modifica, la riga nuova, e come si disegna.
 const SEZIONI = {
   docenti: {
-    spiegazione: 'Per ogni docente: da che ora è a scuola (al più tardi dalla terza), dopo che ora esce (al più presto dalla penultima; valgono per tutti i giorni) e il suo giorno libero. Ogni docente ha un giorno libero: con «uno qualunque» lo sceglie il programma. Le ore sono quelle delle sue lezioni (sezione «Lezioni»); un docente fa al massimo {{ lezioni_al_giorno }} ore di lezione al giorno.',
+    spiegazione: 'Per ogni docente: da che ora è a scuola (al più tardi dalla terza), dopo che ora esce (al più presto dalla penultima; valgono per tutti i giorni) e il suo giorno libero. Se entrata e uscita sono preferenze (sezione «Regole»), «è un vincolo» le rende obbligatorie per quel solo docente: per chi arriva da un\'altra scuola o deve andare via. Ogni docente ha un giorno libero: con «uno qualunque» lo sceglie il programma. Le ore sono quelle delle sue lezioni (sezione «Lezioni»); un docente fa al massimo {{ lezioni_al_giorno }} ore di lezione al giorno.',
     righe: () => dati.docenti,
-    nuova: () => ['', 0, dati.ore.length, 'qualunque'],
+    nuova: () => ['', 0, dati.ore.length, 'qualunque', ''],
     disegna() {
       // (un docente entra al piu' tardi alla terza ora: le ore dopo non si possono scegliere)
       const entra = dati.ore.slice(0, REGOLE.ingresso_massimo + 1).map((o, h) => [h, 'dalle ' + o]);
@@ -106,8 +106,14 @@ const SEZIONI = {
       const esce = dati.ore.map((o, h) => [h + 1, h + 1 === dati.ore.length ? 'alla fine' : 'dopo le ' + o])
         .filter(([u]) => u >= dati.ore.length - REGOLE.uscita_in_anticipo);
       const libero = [['qualunque', 'uno qualunque'], ...dati.giorni.map(g => [g, g])];
-      return tabella(['Docente', 'Entra', 'Esce', 'Giorno libero', 'Ore'], dati.docenti.map(([nome, a, b, g], i) =>
-        `<tr><td>${campo(i, 0, nome)}</td><td>${scelta(i, 1, a, entra)}</td><td>${scelta(i, 2, b, esce)}</td>` +
+      // i vincoli: per questo docente l'entrata (o l'uscita) e' un obbligo anche se per la scuola e' una preferenza.
+      // La casella c'e' solo dove ha senso: se entra dopo la prima ora, se esce prima della fine
+      const vincolo = (i, quale, suoi, serve) => !serve ? '' :
+        `<label class="casella" title="Per questo docente è un obbligo, anche se per la scuola è una preferenza">` +
+        `<input type="checkbox" data-i="${i}" data-vincolo="${quale}" ${suoi.split('+').includes(quale) ? 'checked' : ''}> è un vincolo</label>`;
+      return tabella(['Docente', 'Entra', '', 'Esce', '', 'Giorno libero', 'Ore'], dati.docenti.map(([nome, a, b, g, suoi], i) =>
+        `<tr><td>${campo(i, 0, nome)}</td><td>${scelta(i, 1, a, entra)}</td><td>${vincolo(i, 'entrata', suoi, a > 0)}</td>` +
+        `<td>${scelta(i, 2, b, esce)}</td><td>${vincolo(i, 'uscita', suoi, b < dati.ore.length)}</td>` +
         `<td>${scelta(i, 3, g, libero)}</td><td class="num" data-conto="${i}">${contoDocente(i)}</td><td>${togli(i)}</td></tr>`),
         'Aggiungi un docente');
     },
@@ -173,15 +179,18 @@ const SEZIONI = {
         fissa('ore_buche') ? buche : `Un docente non ha mai più di ${R.tetto_buche} ore buche in un giorno.`,
         `In ogni classe le prime ${dati.obbligatorie} ore di ogni giorno hanno lezione, e dopo un'ora buca la classe quel giorno non ha più lezione.`,
         'Ogni lezione si fa in un\'aula del tipo che la sua materia chiede, e in un\'aula c\'è una classe per volta.'];
-      const preferenze = scelte.filter(([voce]) => !fissa(voce)).map(([, , testo]) => testo);
+      const preferenze = scelte.filter(([voce]) => !fissa(voce)).map(([voce, , testo]) => testo + (dati.pesi[voce] > 1 ? ` (peso ${dati.pesi[voce]})` : ''));
       const elenco = righe => '<ul class="regole">' + righe.map(r => `<li>${esc(r)}</li>`).join('') + '</ul>';
       return "<h2>Regole fisse</h2>" + elenco(fisse) +
         "<h2>Preferenze</h2>" +
-        (preferenze.length ? elenco(preferenze) + '<p class="nota">Ogni giornata di un docente che non rispetta una preferenza conta 1: l\'orario migliore è quello con meno giornate così. La pagina della prova dice quante sono e quali.</p>'
+        (preferenze.length ? elenco(preferenze) + '<p class="nota">Ogni giornata di un docente che non rispetta una preferenza conta quanto il peso di quella preferenza: l\'orario migliore è quello con il totale più basso. La pagina della prova dice quante sono e quali.</p>'
                            : '<p class="nota">Nessuna: tutte le regole sono fisse.</p>') +
         '<h2>Fissa o preferenza</h2><div class="modulo">' + scelte.map(([voce, nome]) =>
           `<label>${nome} è <select data-regola="${voce}"><option value="preferenza">una preferenza</option>` +
-          `<option value="obbligo" ${fissa(voce) ? 'selected' : ''}>una regola fissa</option></select></label>`).join('') + '</div>' +
+          `<option value="obbligo" ${fissa(voce) ? 'selected' : ''}>una regola fissa</option></select></label>` +
+          // il peso della preferenza: quanto conta ogni giornata di docente che non la rispetta
+          (fissa(voce) ? '' : `<label>peso <input type="number" data-peso="${voce}" min="1" max="${R.peso_massimo}" step="1" value="${dati.pesi[voce]}"></label>`)).join('') + '</div>' +
+        `<p class="nota">Il peso (da 1 a ${R.peso_massimo}) dice quanto conta una preferenza rispetto alle altre: con peso 3, una giornata di docente che non la rispetta conta come tre con peso 1. Il programma rende minimo il totale.</p>` +
         '<p class="nota">Con una regola fissa in più trovare l\'orario è più difficile: in alcune scuole un orario che la rispetta sempre non c\'è, o non si trova in tempo.</p>';
     },
   },
@@ -236,15 +245,29 @@ box.addEventListener('change', e => {
   if (t.id === 'filtro') { classeScelta = t.value; return disegna(); }
   if (sezione === 'settimana') return settimanaCambiata();
   // nelle regole si sceglie solo se una regola e' fissa o preferenza: l'elenco si ridisegna
-  if (sezione === 'regole') { dati[t.dataset.regola] = t.value; modificato(); return disegna(); }
+  if (sezione === 'regole') {
+    if (t.dataset.peso) dati.pesi[t.dataset.peso] = Math.max(1, Math.min(Math.round(Number(t.value)) || 1, REGOLE.peso_massimo));
+    else dati[t.dataset.regola] = t.value;
+    modificato();
+    return disegna();
+  }
   if (t.dataset.i === undefined) return;
+  // nei docenti, una casella «è un vincolo»: i vincoli del docente sono «entrata», «uscita» o tutti e due
+  if (t.dataset.vincolo) {
+    const riga = dati.docenti[Number(t.dataset.i)], suoi = new Set(riga[4].split('+').filter(x => x));
+    t.checked ? suoi.add(t.dataset.vincolo) : suoi.delete(t.dataset.vincolo);
+    riga[4] = ['entrata', 'uscita'].filter(x => suoi.has(x)).join('+');
+    return modificato();
+  }
   const riga = SEZIONI[sezione].righe()[Number(t.dataset.i)], c = Number(t.dataset.c);
   const numero = t.type === 'number' || (sezione === 'docenti' && (c === 1 || c === 2));
+  // (cambiando entrata o uscita le caselle dei vincoli possono comparire o sparire: si ridisegna dopo)
   const valore = numero ? Math.round(Number(t.value)) || 0 : t.value.trim().replace(/\s+/g, ' ');
   if (c === 0) rinomina(riga[0], valore);
   riga[c] = valore;
   modificato();
   // quello che dipende dal dato cambiato: le ore del docente e quelle della classe
+  if (sezione === 'docenti' && (c === 1 || c === 2)) return disegna();
   if (sezione === 'docenti') box.querySelector(`[data-conto="${t.dataset.i}"]`).innerHTML = contoDocente(Number(t.dataset.i));
   contoClasse();
 });

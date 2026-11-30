@@ -146,10 +146,13 @@ lezione	C01	2	Scienze	Sirius	Zelda
   manca: preferenza. Lo stesso per `uscita`.
 - `ore_buche preferenza` oppure `ore_buche obbligo`: come vale la regola sulle ore buche dei docenti (capitolo 22).
   Se la riga manca: preferenza. Il generatore dei casi casuali non la scrive.
-- `docente NOME INGRESSO [USCITA [LIBERO]]`: ingresso e uscita sono indici di ore (ingresso 0 = dalla prima; senza
+- `peso REGOLA N`: il peso di una preferenza (capitolo 24); se manca, 1.
+- `docente NOME INGRESSO [USCITA [LIBERO [VINCOLI]]]`: ingresso e uscita sono indici di ore (ingresso 0 = dalla prima; senza
   uscita = fino alla fine); il docente insegna nelle ore da INGRESSO a USCITA − 1, e l'uscita deve venire dopo
   l'ingresso. LIBERO è il nome di un giorno o `qualunque` (se manca: qualunque). Nell'esempio Zelda entra
   alla terza ora, esce dopo la quinta e ha il venerdì libero.
+  VINCOLI (`entrata`, `uscita` o `entrata+uscita`): per quel docente quell'ora è un obbligo anche se per la scuola
+  è una preferenza (capitolo 24).
 - `materia NOME TIPO`: una materia e il tipo di aula che chiede. `aula NOME TIPO`: un'aula e il suo tipo. Il tipo è un
   nome qualunque: conta solo che sia scritto uguale.
 - `lezione CLASSE ORE MATERIA DOCENTE [CODOCENTE]`: la classe nasce la prima volta che compare; la materia e i docenti
@@ -905,8 +908,22 @@ di Alb è tornata sempre fissa.) Se non si dice niente sono preferenze, quindi l
 | 3. L'ora di uscita dei docenti | `uscita` | dalla sua uscita in poi un docente non ha lezione | può averla: ogni giornata in cui succede costa 1 |
 | 6. Le ore buche dei docenti (capitolo 22) | `ore_buche` | un orario che la viola non vale | tassativo solo il tetto di 2 al giorno |
 
-**Il costo** di un orario è il numero di giornate di docente che non rispettano una preferenza (`scuola.costo`; una
-giornata che ne viola due conta due). Tutte pesano uguale. Si cerca l'orario che costa meno; a costo zero rispetta
+**Il costo** di un orario sono le giornate di docente che non rispettano una preferenza, ognuna con il **peso** di
+quella preferenza (`scuola.costo`; una giornata che ne viola due conta per tutte e due).
+
+**I pesi** (30 novembre 2026, richiesta di Alb). Ogni preferenza ha un peso da 1 a 5 (`PESO_MASSIMO`), in partenza
+1, scelto scuola per scuola: nella sezione «Regole», accanto alla preferenza; nel file del caso la riga
+`peso REGOLA N` (REGOLA: `ore_buche`, `entrata`, `uscita`); nella scuola `"pesi"`. Con peso 3, una giornata che
+non rispetta quella preferenza conta come tre con peso 1. Nello stato `costo` è il totale pesato (quello che si
+rende minimo) e `fuori` il numero delle giornate; la pagina della prova li dice tutti e due quando sono diversi.
+
+**I vincoli di un docente** (stessa data, richiesta di Alb). Quando l'entrata (o l'uscita) è una preferenza per la
+scuola, per un singolo docente può essere un obbligo: chi arriva da un'altra scuola, chi deve andare via. Nella
+sezione «Docenti», accanto all'ora di entrata e a quella di uscita, la casella «è un vincolo» (c'è solo se entra
+dopo la prima ora, o esce prima della fine). Nel file del caso è un campo in più della riga del docente
+(`entrata`, `uscita` o `entrata+uscita`); nella scuola il quinto elemento del docente (`ENTRATA_FISSA` = 1,
+`USCITA_FISSA` = 2, sommati). `scuola.fissa(scuola, regola, t)` dice se per quel docente è un obbligo. Per lui la
+verifica la controlla tra le regole fisse, e non entra nel costo. Si cerca l'orario che costa meno; a costo zero rispetta
 anche tutte le preferenze. Tutto il resto del capitolo 22 (i tre tempi di HiGHS, la staffetta, «ottimo», le pagine)
 vale per il costo così contato: HiGHS cerca prima un orario con le sole regole fisse, poi con tutte come obbligo, poi
 quello che costa meno; CP-SAT ha un'incognita «pagata» per docente e giorno per ogni preferenza.
