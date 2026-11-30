@@ -115,6 +115,7 @@ table.orario td.buca, table.orario .cod { color: var(--tenue); }
 /* per docente: la colonna dei nomi e' piu' larga; le ore prima dell'ingresso sono grigie */
 table.orario.vista-docenti tbody th { min-width: 104px; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.orario td.non-entrato { background: var(--sfondo); }
+table.orario td.presto { background: var(--avviso-chiaro); }   /* una lezione fuori dalle ore del docente */
 /* i due tasti che scelgono la vista: quello scelto e' pieno */
 button.secondario.scelta-attiva, button.secondario.scelta-attiva:hover { background: var(--lilla); border-color: var(--lilla);
   color: var(--carta); }

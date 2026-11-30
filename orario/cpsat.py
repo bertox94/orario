@@ -46,6 +46,10 @@ def modello(scuola, cp=cp_model):
     for v in range(V):
         suoi = [docenti[t] for t in docenti_di[v]]
         ingresso, uscita = max(d[1] for d in suoi), min(d[2] for d in suoi)
+        if scuola['entrata'] == PREFERENZA:
+            ingresso = 0   # (l'ingresso come preferenza: prima si puo', e costa: vedi sotto)
+        if scuola['uscita'] == PREFERENZA:
+            uscita = O     # (lo stesso per l'uscita)
         for g in range(G):
             if any(d[3] == g for d in suoi):
                 continue
@@ -126,6 +130,18 @@ def modello(scuola, cp=cp_model):
             else:
                 m.AddAllowedAssignments([y[h] for h in presenti],
                                         sorted({tuple(gi[h] for h in presenti) for gi in possibili}))
+            # regola 3, l'ora di ingresso come preferenza: «pagata» se quel giorno ha una lezione prima dell'ingresso
+            presto = [y[h] for h in range(min(docenti[t][1], O)) if y[h] is not None]
+            if scuola['entrata'] == PREFERENZA and presto:
+                paga = m.NewBoolVar('pe_%d_%d' % (t, g))
+                m.AddMaxEquality(paga, presto)
+                pagate.append(paga)
+            # e l'ora di uscita, allo stesso modo: «pagata» se quel giorno ha una lezione dall'uscita in poi
+            tardi = [y[h] for h in range(docenti[t][2], O) if y[h] is not None]
+            if scuola['uscita'] == PREFERENZA and tardi:
+                paga = m.NewBoolVar('pu_%d_%d' % (t, g))
+                m.AddMaxEquality(paga, tardi)
+                pagate.append(paga)
             # w: quel giorno insegna (per il giorno libero qualunque)
             w = m.NewBoolVar('w_%d_%d' % (t, g))
             m.AddMaxEquality(w, [y[h] for h in presenti])

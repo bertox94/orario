@@ -139,7 +139,7 @@ function mostraVerifica(v) {
 // ogni cella la classe dove sta). In tutti e due una colonna per ogni ora della settimana.
 const NOTE = {
   classi: 'Una riga per classe, una colonna per ogni ora della settimana. In una cella la materia, chi la insegna (in due: docente e codocente) e, più chiara, l\'aula; «–» è un\'ora buca.',
-  docenti: 'Una riga per docente, una colonna per ogni ora della settimana. In una cella la classe dove insegna (e con chi, se sono in due), la materia e, più chiara, l\'aula; vuota se è libero, grigia se non è a scuola (prima dell\'entrata, dopo l\'uscita, nel suo giorno libero).',
+  docenti: 'Una riga per docente, una colonna per ogni ora della settimana. In una cella la classe dove insegna (e con chi, se sono in due), la materia e, più chiara, l\'aula; vuota se è libero, grigia se non è a scuola (prima dell\'entrata, dopo l\'uscita, nel suo giorno libero); gialla una lezione fuori dalle sue ore (prima dell\'entrata o dopo l\'uscita, quando sono preferenze).',
 };
 
 // la griglia vuota della vista scelta: la riga dei giorni, quella delle ore, e una riga per classe o per docente
@@ -185,8 +185,12 @@ function disegnaOrario() {
     if (v < 0) return;
     const [, a, b] = scuola.voci[v];
     for (const [t, altro] of [[a, b], [b, a]])
-      if (t >= 0) righe[t].cells[1 + Math.floor(cella / C)].innerHTML =
-        tre(scuola.classi[cella % C] + (altro >= 0 ? ' con ' + scuola.docenti[altro][0] : ''), materia(v), aula(cella));
+      if (t >= 0) {
+        const td = righe[t].cells[1 + Math.floor(cella / C)];
+        td.innerHTML = tre(scuola.classi[cella % C] + (altro >= 0 ? ' con ' + scuola.docenti[altro][0] : ''), materia(v), aula(cella));
+        // una lezione in un'ora in cui non sarebbe a scuola (prima dell'entrata o dopo l'uscita, quando sono preferenze)
+        if (td.classList.contains('non-entrato')) td.classList.add('presto');
+      }
   });
 }
 // i due tasti sopra l'orario cambiano la vista

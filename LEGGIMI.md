@@ -57,6 +57,8 @@ stessa materia e gli stessi docenti si sommano.
 2. **Una classe per volta.** Un docente è in una classe per volta.
 3. **A scuola.** Un docente insegna solo quando è a scuola: dopo il suo ingresso, prima della sua uscita, non nel
    suo giorno libero. Ogni docente ne ha uno: un giorno preciso, o uno qualunque scelto dal programma.
+   L'ora di ingresso e quella di uscita sono di solito **preferenze** (se serve un docente può avere lezione prima
+   o dopo, e si conta); una scuola può chiederle come obbligo.
 4. **In una classe.** Un docente fa al massimo 3 ore al giorno nella stessa classe, e le fa di seguito.
 5. **Le materie.** Un docente insegna al massimo 4 materie diverse al giorno. Di solito è una **preferenza**; una
    scuola può chiederla come obbligo.

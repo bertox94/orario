@@ -7,7 +7,7 @@ li'; quello che riguarda la giornata di un docente (le ore in una classe e se so
 lezione, le ore buche) alla fine di ogni giorno; il giorno libero qualunque e le ore di ogni voce alla fine.
 """
 from .scuola import (PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce, giornate_con_troppe_materie,
-                     giornate_fuori_regola, ha_preferenze)
+                     giornate_dopo_l_uscita, giornate_fuori_regola, giornate_prima_dell_entrata, ha_preferenze)
 
 # le otto regole (scuola.py), nell'ordine in cui compaiono nel risultato
 ORE, UNA_CLASSE_PER_VOLTA, A_SCUOLA, IN_UNA_CLASSE, MATERIE, GIORNATA_DEL_DOCENTE, GIORNATA_DELLA_CLASSE, AULE = range(8)
@@ -27,7 +27,9 @@ def regole(scuola):
         materie += ': è una preferenza (vedi sotto)'
     return ('ogni lezione fa le sue ore, nella sua classe',
             'un docente è in una sola classe per volta',
-            'un docente insegna solo quando è a scuola: dopo l\'ingresso, prima dell\'uscita, non nel giorno libero',
+            'un docente insegna solo quando è a scuola: %s%snon nel giorno libero' % (
+                '' if s['entrata'] == PREFERENZA else 'dopo l\'ingresso, ',
+                '' if s['uscita'] == PREFERENZA else 'prima dell\'uscita, '),
             'in una classe, in un giorno, un docente fa al massimo %d ore, di seguito' % s['ore_di_seguito'],
             materie,
             'in un giorno un docente fa al massimo %d ore di lezione; %s' % (s['lezioni_al_giorno'], buche),
@@ -106,10 +108,10 @@ def verifica(scuola, orario, aule):
                             giorni[g], ore[o], docenti[t][0], classi[dove_e[t]], classi[k]))
                     dove_e[t] = k
                     sue_materie.setdefault(t, set()).add(voci[v][4])
-                    if o < docenti[t][1]:
+                    if o < docenti[t][1] and scuola['entrata'] != PREFERENZA:
                         non_rispettata(A_SCUOLA, '%s: %s c\'è, ma entra alle %s' % (
                             qui, docenti[t][0], ore[docenti[t][1]]))
-                    if o >= docenti[t][2]:
+                    if o >= docenti[t][2] and scuola['uscita'] != PREFERENZA:
                         non_rispettata(A_SCUOLA, '%s: %s c\'è, ma esce dopo le %s' % (
                             qui, docenti[t][0], ore[docenti[t][2] - 1]))
                     if g == docenti[t][3]:
@@ -179,6 +181,16 @@ def verifica(scuola, orario, aule):
                                      % scuola['materie_al_giorno'], 'fuori': len(fuori),
                            'dove': ['%s, %s: %d materie' % (docenti[t][0], giorni[g], quante)
                                     for t, g, quante in fuori[:30]]})
+        if scuola['entrata'] == PREFERENZA:
+            fuori = giornate_prima_dell_entrata(scuola, orario)
+            elenco.append({'regola': 'un docente non ha lezione prima della sua ora di ingresso', 'fuori': len(fuori),
+                           'dove': ['%s, %s: lezione alle %s, entra alle %s' % (
+                               docenti[t][0], giorni[g], ore[ora], ore[docenti[t][1]]) for t, g, ora in fuori[:30]]})
+        if scuola['uscita'] == PREFERENZA:
+            fuori = giornate_dopo_l_uscita(scuola, orario)
+            elenco.append({'regola': 'un docente non ha lezione dopo la sua ora di uscita', 'fuori': len(fuori),
+                           'dove': ['%s, %s: lezione alle %s, esce dopo le %s' % (
+                               docenti[t][0], giorni[g], ore[ora], ore[docenti[t][2] - 1]) for t, g, ora in fuori[:30]]})
         risultato['preferenze'] = {'fuori': sum(e['fuori'] for e in elenco), 'giornate': giornate_in_tutto,
                                    'elenco': elenco}
     return risultato
