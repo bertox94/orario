@@ -4,7 +4,6 @@ fermare chiudendo il processo). La usano le prove."""
 import os
 import subprocess
 import sys
-import time
 
 from orario import genera as _genera
 
@@ -17,13 +16,13 @@ def genera(seme, classi):
     return _genera.genera(seme, classi)
 
 
-def genera_possibile(seme, classi, tentativi=40, tempo=60):
-    """Una scuola a caso che non sia impossibile: prova il seme chiesto e, se e' dimostrato che la sua scuola non ha
-    un orario, i semi dopo, uno alla volta. Una scuola di cui in 15 secondi non si riesce a sapere se un orario
-    esiste va bene: impossibile non e'. Ritorna (il testo del caso, il seme usato). ValueError se i numeri non
-    vanno, o se tutti i semi provati danno scuole senza orario."""
-    from orario import esatto, scuola
-    fine = time.time() + tempo
+def genera_possibile(seme, classi, tentativi=40):
+    """Una scuola a caso che passi i controlli immediati (scuola.controlli_immediati: conti a occhio, senza nessun
+    risolutore): prova il seme chiesto e, se la sua scuola non li passa, i semi dopo, uno alla volta. Passarli non
+    vuol dire che un orario esista: lo dice solo il metodo, facendolo. (Fino al 7 dicembre 2026 qui si chiedeva a
+    HiGHS, fino a 15 secondi per seme: cambiato su richiesta di Alb.) Ritorna (il testo del caso, il seme usato).
+    ValueError se i numeri non vanno, o se nessuno dei semi provati passa i controlli."""
+    from orario import scuola
     for s in range(seme, seme + tentativi):
         try:
             testo = _genera.genera(s, classi)
@@ -31,12 +30,10 @@ def genera_possibile(seme, classi, tentativi=40, tempo=60):
             if s == seme:
                 raise        # (numeri che non vanno: lo dice il generatore)
             continue         # (un seme dopo che non si riesce a generare: si salta)
-        if esatto.possibile(scuola.leggi_testo(testo), 15) is not False:
+        if not scuola.controlli_immediati(scuola.leggi_testo(testo)):
             return testo, s
-        if time.time() > fine:
-            break
-    raise ValueError('Dal seme %d al seme %d nessuna scuola con %d classi ha un orario possibile: prova un altro '
-                     'seme, o meno classi.' % (seme, s, classi))
+    raise ValueError('Dal seme %d al seme %d nessuna scuola con %d classi passa i controlli immediati: prova un '
+                     'altro seme, o meno classi.' % (seme, s, classi))
 
 
 def scrivi_caso(testo, file):

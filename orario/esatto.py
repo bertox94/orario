@@ -716,10 +716,3 @@ def spiega(scuola, tempo=60, quanti=3):
     return {'modi': [[_richiesta_in_parole(scuola, q) for q in modo] for modo in modi], 'sicuro': sicuro,
             'secondi': round(time.time() - partenza, 2)}
 
-
-def possibile(scuola, tempo=15):
-    """Un orario per questa scuola esiste? Si guardano solo le regole tassative (le ore buche come preferenza: il
-    tetto). Ritorna True (c'e': ne ha trovato uno), False (dimostrato: non esiste) o None (non si sa: tempo finito).
-    Serve al sito, per non creare scuole a caso senza orario; di solito risponde in un secondo."""
-    esito, _, _ = _chiedi(_Conti(scuola, *_modi(scuola, 'fisse')), tempo)
-    return {TROVATO: True, IMPOSSIBILE: False}.get(esito)

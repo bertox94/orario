@@ -199,6 +199,59 @@ def costo(scuola, orario):
         pesi['uscita'] * len(giornate_dopo_l_uscita(scuola, orario))
 
 
+def controlli_immediati(scuola):
+    """I conti che si fanno a occhio, senza nessun risolutore: se uno non torna, un orario non puo' esistere. Ritorna
+    l'elenco di quello che non torna, in parole (vuoto: a occhio puo' andare; se un orario c'e' davvero lo dice solo
+    il metodo). Servono al sito per le scuole a caso (7 dicembre 2026, richiesta di Alb: prima chiedeva a HiGHS).
+    Ogni conto e' una condizione necessaria: un orario giusto le rispetta tutte (regole 1, 3, 4, 6, 7 e 8).
+    1. una classe: le sue ore stanno nella settimana, e bastano a riempire le prime ore di ogni giorno (regola 7);
+    2. un docente: le sue ore stanno nei giorni in cui c'e' (tutti meno quello libero: regola 3), con al massimo
+       `lezioni_al_giorno` ore al giorno (regola 6) e solo nelle ore in cui e' a scuola, quando ingresso e uscita
+       sono un obbligo per lui;
+    3. un docente in una classe: le sue ore li' stanno in quei giorni, al massimo `ore_di_seguito` al giorno (regola 4);
+    4. un tipo di aula: le ore che lo chiedono stanno nelle sue aule, in tutte le ore della settimana (regola 8)."""
+    G, O = len(scuola['giorni']), len(scuola['ore'])
+    docenti, classi, voci = scuola['docenti'], scuola['classi'], scuola['voci']
+    p = []
+    # le ore di ogni classe, di ogni docente, di ogni docente in ogni classe, di ogni tipo di aula
+    della_classe, del_docente, in_classe, del_tipo = [0] * len(classi), [0] * len(docenti), {}, {}
+    for voce in voci:
+        k, ore, tipo = voce[0], voce[3], scuola['materie'][voce[4]][1]
+        della_classe[k] += ore
+        del_tipo[tipo] = del_tipo.get(tipo, 0) + ore
+        for t in docenti_della_voce(voce):
+            del_docente[t] += ore
+            in_classe[t, k] = in_classe.get((t, k), 0) + ore
+    # 1. le classi
+    for k, ore in enumerate(della_classe):
+        if ore > G * O:
+            p.append('%s ha %d ore, e la settimana ne ha %d' % (classi[k], ore, G * O))
+        elif ore < G * scuola['obbligatorie']:
+            p.append('%s ha %d ore: non bastano a riempire le prime %d ore di ogni giorno (%d)'
+                     % (classi[k], ore, scuola['obbligatorie'], G * scuola['obbligatorie']))
+    # 2. e 3. i docenti: i giorni in cui c'e' (ognuno ha un giorno libero, preciso o qualunque) e le ore in cui e' a
+    # scuola ogni giorno (tutte, se ingresso e uscita sono per lui una preferenza: le puo' non rispettare)
+    giorni = G - 1
+    for t, (nome, ingresso, uscita, _, _) in enumerate(docenti):
+        prima = ingresso if fissa(scuola, 'entrata', t) else 0
+        fino = uscita if fissa(scuola, 'uscita', t) else O
+        al_giorno = min(scuola['lezioni_al_giorno'], fino - prima)
+        if del_docente[t] > giorni * al_giorno:
+            p.append('%s ha %d ore, e ne puo\' fare al massimo %d (%d giorni, %d ore al giorno)'
+                     % (nome, del_docente[t], giorni * al_giorno, giorni, al_giorno))
+    for (t, k), ore in sorted(in_classe.items()):
+        if ore > giorni * scuola['ore_di_seguito']:
+            p.append('%s ha %d ore in %s, e in una classe ne puo\' fare al massimo %d (%d al giorno)'
+                     % (docenti[t][0], ore, classi[k], giorni * scuola['ore_di_seguito'], scuola['ore_di_seguito']))
+    # 4. le aule
+    for tipo, ore in sorted(del_tipo.items()):
+        aule = sum(1 for _, suo in scuola['aule'] if suo == tipo)
+        if ore > aule * G * O:
+            p.append('le lezioni in aule di tipo «%s» sono %d ore, e %d aule ne hanno %d'
+                     % (tipo, ore, aule, aule * G * O))
+    return p
+
+
 def docenti_della_voce(voce):
     """I docenti di una voce: uno, o i due della coppia."""
     return [t for t in voce[1:3] if t >= 0]

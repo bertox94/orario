@@ -141,15 +141,15 @@ def crea_app():
         try:
             dati, nome = scuole.vuota(), f.get('nome') or ''
             if f.get('partenza') == 'casuale':
-                # una scuola a caso non deve essere impossibile: se quella del seme chiesto lo e', si passa ai semi
-                # dopo (programma.genera_possibile)
+                # una scuola a caso deve passare i controlli immediati: se quella del seme chiesto non li passa, si
+                # passa ai semi dopo (programma.genera_possibile; nessun risolutore)
                 seme, classi = int(f.get('seme') or 0), int(f.get('classi') or 0)
                 testo, usato = programma.genera_possibile(seme, classi)
                 dati = scuole.da_testo(testo)
                 if not nome.strip():   # (senza un nome prende quello del suo caso)
                     nome = 'Seme %d, %d classi' % (usato, classi)
                 if usato != seme:
-                    flash('Con il seme %d non c\'è una scuola con un orario possibile%s: ho usato il seme %d.' % (
+                    flash('Con il seme %d la scuola non passa i controlli immediati%s: ho usato il seme %d.' % (
                         seme, '' if usato == seme + 1 else ', e nemmeno con i semi fino al %d' % (usato - 1), usato))
             n = scuole.nuova(nome, dati)
         except ValueError as e:

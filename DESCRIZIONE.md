@@ -747,13 +747,21 @@ nomi scritti per esteso:
 Ingresso e uscita sono indici di ore; il giorno libero è il nome di un giorno o `qualunque`. Le classi non
 hanno un elenco: sono quelle che compaiono nelle lezioni.
 
-**Una scuola a caso non è mai impossibile** (30 novembre 2026, richiesta di Alb). Creando una scuola da un caso
-casuale il sito controlla subito, con HiGHS e le sole regole fisse (`esatto.possibile`, di solito un secondo; al
-massimo 15), se un orario esiste. Se è dimostrato che non esiste prova il seme dopo, e così via (fino a 40 semi o 60
-secondi): la scuola nasce dal primo seme che non è impossibile, e un messaggio dice quale seme è stato usato al
-posto di quello scritto. Una scuola di cui in 15 secondi non si riesce a sapere niente va bene così: impossibile non
-è. Per i docenti in ritardo molte scuole a caso non hanno un orario, quindi capita spesso di saltare uno o due semi. Il
-generatore non cambia: i casi dei test su GitHub restano gli stessi, impossibili compresi.
+**Una scuola a caso passa i controlli immediati** (dal 7 dicembre 2026, richiesta di Alb; prima, dal 30 novembre, il
+sito chiedeva a HiGHS se un orario esiste, fino a 15 secondi per seme). Creando una scuola da un caso casuale il sito
+fa solo dei conti a occhio, senza nessun risolutore (`scuola.controlli_immediati`): se uno non torna, un orario non
+può esistere. I conti, ognuno una condizione che ogni orario giusto rispetta:
+1. le ore di ogni classe stanno nella settimana, e bastano a riempire le prime ore di ogni giorno (regola 7);
+2. le ore di ogni docente stanno nei giorni in cui c'è (tutti meno quello libero, preciso o qualunque: regola 3), con
+   al massimo 5 ore al giorno (regola 6) e, se per lui ingresso e uscita sono un obbligo, solo nelle ore in cui è a
+   scuola;
+3. le ore di un docente in una classe stanno in quei giorni, al massimo 3 al giorno (regola 4);
+4. le ore che chiedono un tipo di aula stanno nelle aule di quel tipo, in tutte le ore della settimana (regola 8).
+Se la scuola del seme scritto non li passa, si prova il seme dopo, e così via (fino a 40 semi); un messaggio dice
+quale seme è stato usato al posto di quello scritto. Passarli non vuol dire che un orario esista: lo dice solo «Fai
+l'orario» (e, se non esiste, spiega perché: capitolo 26). Sui 480 casi dei semi 0–39 con 3–14 classi i conti
+scartano 7 casi (sempre il punto 3: un docente con 16 o più ore in una classe), tutti senza orario, in meno di un
+secondo in tutto. Il generatore non cambia: i casi dei test su GitHub restano gli stessi, impossibili compresi.
 
 **L'elenco** (`/scuole`). Un modulo per una scuola nuova: il nome (se manca: «Scuola N») e da che cosa si parte: una
 scuola vuota (sei giorni da Lun a Sab, sei ore da 08 a 13, 5 prime ore con lezione, nient'altro) oppure un caso
