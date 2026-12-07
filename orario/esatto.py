@@ -112,6 +112,8 @@ class _Conti:
         # dove cominciano le c di ogni coppia (docente, classe), e quante incognite ci sono in tutto
         self.inizio_c = {coppia: (self.V + self.C + i) * self.H for i, coppia in enumerate(self.coppie)}
         self.T = len(scuola['docenti'])
+        # le voci di ogni docente (da solo e in coppia)
+        self.voci_del_docente = [[v for v in range(self.V) if t in self.docenti_di[v]] for t in range(self.T)]
         # il tipo di aula che ogni voce chiede (quello della sua materia), e le aule di ogni tipo
         self.tipo_della_voce = [scuola['materie'][voce[4]][1] for voce in self.voci]
         self.aule_del_tipo = {}
@@ -138,192 +140,234 @@ class _Conti:
 
     def regole(self):
         """PASSO 2: le regole. Ogni regola e' una riga: una somma di incognite (ognuna con il suo coefficiente) che
-        deve stare tra un minimo e un massimo. Ritorna (la tabella dei coefficienti, i minimi, i massimi)."""
-        G, O, C, x, b, c = self.G, self.O, self.C, self.x, self.b, self.c
+        deve stare tra un minimo e un massimo. Ritorna (la tabella dei coefficienti, i minimi, i massimi).
+        Le righe si scrivono una regola dopo l'altra, sempre in quest'ordine (cambiarlo non cambia la risposta, ma
+        cambia quanto ci mette il risolutore: vedi in cima)."""
         # tutti i termini di tutte le righe uno dopo l'altro, e quanti ne ha ogni riga: la tabella si fa alla fine, in
         # una volta sola (tenere tre elenchi, un elemento per termine, era la parte lenta: decine di migliaia di righe)
-        termini_di_tutte, lunghezze, minimi, massimi = [], [], [], []
+        self._termini, self._lunghezze, self._minimi, self._massimi = [], [], [], []
+        self._celle_e_docenti()      # regole 1 (una cosa per cella), 2 e 7 (dopo la buca)
+        self._ore_delle_voci()       # regola 1
+        self._in_una_classe()        # regola 4
+        self._materie()              # regola 5
+        self._entrata_e_uscita()     # regola 3, come preferenza
+        self._lezioni_al_giorno()    # regola 6 (le ore di lezione) e regola 3 (il giorno libero qualunque)
+        self._ore_buche()            # regola 6 (le ore buche)
+        self._aule_bastano()         # regola 8
+        self._bloccate()             # regola 9
+        if self.spiega:
+            # con `spiega`, le incognite vietate (vedi vietate) non hanno massimo 0: ognuna ha una riga «vale al
+            # massimo quanto la rinuncia» per ogni richiesta che la vieta
+            for incognita, richiesta in self._divieti():
+                self._riga([(incognita, 1)], 0, 0, richiesta)
+        # la tabella: i termini, appiattiti in (incognita, coefficiente, incognita, coefficiente...), e per ogni termine
+        # il numero della sua riga. Gli indici gia' interi a 32 bit: scipy non deve scorrerli per scegliere il tipo
+        righe = len(self._minimi)
+        coppie = np.fromiter(chain.from_iterable(self._termini), dtype=np.float64, count=2 * len(self._termini))
+        di_riga = np.repeat(np.arange(righe, dtype=np.int32), self._lunghezze)
+        tabella = coo_matrix((coppie[1::2], (di_riga, coppie[0::2].astype(np.int32))),
+                             shape=(righe, self.incognite)).tocsr()
+        return tabella, self._minimi, self._massimi
 
-        def regola(termini, minimo, massimo, richiesta=None):
-            # una riga in piu': i suoi termini sono (incognita, coefficiente). Con `spiega`, una riga che fa parte di
-            # una richiesta della scuola diventa due (quella del minimo e quella del massimo), ognuna con la rinuncia:
-            # se la rinuncia vale 1 la riga non chiede piu' niente (il termine in piu' copre tutta la distanza che la
-            # somma puo' avere dal suo minimo o dal suo massimo: le incognite valgono 0 o 1)
-            if self.spiega and richiesta is not None and richiesta[0] in SI_CAMBIANO:
-                r = self.rinuncia(richiesta)
-                piu = sum(k for _, k in termini if k > 0)   # il massimo che la somma puo' fare
-                meno = sum(k for _, k in termini if k < 0)  # e il minimo
-                if minimo > meno:
-                    regola(termini + [(r, minimo - meno)], minimo, np.inf)
-                if massimo < piu:
-                    regola(termini + [(r, massimo - piu)], -np.inf, massimo)
-                return
-            termini_di_tutte.extend(termini)
-            lunghezze.append(len(termini))
-            minimi.append(minimo)
-            massimi.append(massimo)
+    def _riga(self, termini, minimo, massimo, richiesta=None):
+        """Una riga in piu': i suoi termini sono (incognita, coefficiente), e la somma deve stare tra minimo e massimo.
+        `richiesta`: la richiesta della scuola di cui la riga fa parte (vedi rinuncia), se c'e'.
+        Con `spiega`, una riga che fa parte di una richiesta che si puo' cambiare diventa due (quella del minimo e
+        quella del massimo), ognuna con la rinuncia: se la rinuncia vale 1 la riga non chiede piu' niente (il termine
+        in piu' copre tutta la distanza che la somma puo' avere dal suo minimo o dal suo massimo: le incognite valgono
+        0 o 1)."""
+        if self.spiega and richiesta is not None and richiesta[0] in SI_CAMBIANO:
+            r = self.rinuncia(richiesta)
+            piu = sum(k for _, k in termini if k > 0)   # il massimo che la somma puo' fare
+            meno = sum(k for _, k in termini if k < 0)  # e il minimo
+            if minimo > meno:
+                self._riga(termini + [(r, minimo - meno)], minimo, np.inf)
+            if massimo < piu:
+                self._riga(termini + [(r, massimo - piu)], -np.inf, massimo)
+            return
+        self._termini.extend(termini)
+        self._lunghezze.append(len(termini))
+        self._minimi.append(minimo)
+        self._massimi.append(massimo)
 
-        T = self.T
-        voci_del_docente = [[v for v in range(self.V) if t in self.docenti_di[v]] for t in range(T)]
-        # ora per ora
-        for g in range(G):
-            for h in range(O):
-                for k in range(C):
-                    # ogni cella ha una cosa sola: una voce della classe, oppure l'ora buca
-                    regola([(x(v, g, h), 1) for v in self.voci_della_classe[k]] + [(b(k, g, h), 1)], 1, 1)
-                    # regola 7: se quest'ora e' buca lo e' anche la prossima
-                    if h + 1 < O:
-                        regola([(b(k, g, h + 1), 1), (b(k, g, h), -1)], 0, 1, ('dopo_la_buca', k))
-                for t in range(T):
-                    # regola 2: il docente e' in una classe per volta
-                    regola([(x(v, g, h), 1) for v in voci_del_docente[t]], 0, 1)
-        # regola 1: ogni voce fa le sue ore nella settimana
-        for v in range(self.V):
-            regola([(x(v, g, h), 1) for g in range(G) for h in range(O)], self.voci[v][3], self.voci[v][3], ('ore', v))
-        # la giornata di un docente in una classe
+    def _nuova_incognita(self):
+        """Il posto di un'incognita in piu' (in fondo a tutte le altre)."""
+        self.incognite += 1
+        return self.incognite - 1
+
+    def _nuova_pagata(self, peso):
+        """Un'incognita «pagata» in piu' (vale 1 se una giornata non rispetta una preferenza), con il suo peso."""
+        pagata = self._nuova_incognita()
+        self.pagate.append(pagata)
+        self.pesi.append(peso)
+        return pagata
+
+    def _lezione(self, t, g, h):
+        """I termini della somma «il docente t ha lezione nell'ora h del giorno g» (vale al massimo 1: regola 2)."""
+        return [(self.x(v, g, h), 1) for v in self.voci_del_docente[t]]
+
+    def _celle_e_docenti(self):
+        """Ora per ora: ogni cella ha una cosa sola (regola 1), dopo un'ora buca solo ore buche (regola 7), e ogni
+        docente e' in una classe per volta (regola 2)."""
+        x, b = self.x, self.b
+        for g in range(self.G):
+            for h in range(self.O):
+                for k in range(self.C):
+                    # una voce della classe, oppure l'ora buca
+                    self._riga([(x(v, g, h), 1) for v in self.voci_della_classe[k]] + [(b(k, g, h), 1)], 1, 1)
+                    # se quest'ora e' buca lo e' anche la prossima
+                    if h + 1 < self.O:
+                        self._riga([(b(k, g, h + 1), 1), (b(k, g, h), -1)], 0, 1, ('dopo_la_buca', k))
+                for t in range(self.T):
+                    self._riga(self._lezione(t, g, h), 0, 1)
+
+    def _ore_delle_voci(self):
+        """Regola 1: ogni voce fa le sue ore nella settimana."""
+        for v, voce in enumerate(self.voci):
+            ore = voce[3]
+            self._riga([(self.x(v, g, h), 1) for g in range(self.G) for h in range(self.O)], ore, ore, ('ore', v))
+
+    def _in_una_classe(self):
+        """Regola 4: in una classe, in un giorno, un docente fa al massimo `ore_di_seguito` ore, e di seguito: comincia
+        al massimo una volta, e «comincia» vuol dire che c'e' adesso e non c'era nell'ora prima (c >= adesso - prima)."""
+        x, c, O = self.x, self.c, self.O
         for coppia in self.coppie:
             sue = self.in_classe[coppia]
-            for g in range(G):
-                # regola 4: al massimo tante ore al giorno
-                regola([(x(v, g, h), 1) for v in sue for h in range(O)], 0, self.scuola['ore_di_seguito'],
-                       ('in_classe', coppia[0]))
-                # regola 4, di seguito: comincia al massimo una volta al giorno...
-                regola([(c(coppia, g, h), 1) for h in range(O)], 0, 1, ('in_classe', coppia[0]))
-                # ...e «comincia» vuol dire: c'e' adesso e non c'era nell'ora prima (c >= adesso - prima)
+            t = coppia[0]
+            for g in range(self.G):
+                self._riga([(x(v, g, h), 1) for v in sue for h in range(O)], 0, self.scuola['ore_di_seguito'],
+                           ('in_classe', t))
+                self._riga([(c(coppia, g, h), 1) for h in range(O)], 0, 1, ('in_classe', t))
                 for h in range(O):
-                    regola([(c(coppia, g, h), 1)] + [(x(v, g, h), -1) for v in sue]
-                           + ([(x(v, g, h - 1), 1) for v in sue] if h else []), 0, 1)
-        # regola 5: in un giorno il docente insegna al massimo `massime` materie diverse. Per ogni sua materia e
-        # giorno un'incognita z, «quel giorno la insegna»: vale almeno quanto ogni sua lezione di quella materia; e
-        # la somma delle z del giorno non supera il massimo. (Solo per chi ha piu' materie del massimo.)
+                    adesso = [(x(v, g, h), -1) for v in sue]
+                    prima = [(x(v, g, h - 1), 1) for v in sue] if h else []
+                    self._riga([(c(coppia, g, h), 1)] + adesso + prima, 0, 1)
+
+    def _materie(self):
+        """Regola 5: in un giorno il docente insegna al massimo `materie_al_giorno` materie diverse. Per ogni sua
+        materia e giorno un'incognita z, «quel giorno la insegna»: vale almeno quanto ogni sua lezione di quella
+        materia; e la somma delle z del giorno non supera il massimo. (Solo per chi ha piu' materie del massimo.)"""
         massime = self.scuola['materie_al_giorno']
-        for t in range(T):
+        for t in range(self.T):
             voci_di = {}   # la materia -> le sue voci di quella materia
-            for v in voci_del_docente[t]:
+            for v in self.voci_del_docente[t]:
                 voci_di.setdefault(self.voci[v][4], []).append(v)
             if len(voci_di) <= massime:
                 continue
-            for g in range(G):
+            for g in range(self.G):
                 insegna = []
                 for _, sue in sorted(voci_di.items()):
-                    z = self.incognite
-                    self.incognite += 1
+                    z = self._nuova_incognita()
                     insegna.append((z, 1))
-                    for h in range(O):
-                        regola([(x(v, g, h), 1) for v in sue] + [(z, -1)], -1, 0)
-                regola(insegna, 0, massime, ('materie', t))
-        # regola 3, l'ora di ingresso come preferenza: un'incognita «pagata» per docente e giorno, che vale almeno
-        # quanto ogni sua lezione prima dell'ingresso (in un'ora ne ha al massimo una: regola 2)
-        for t in range(T):
-            for g in range(G if self.modo('entrata', t) == PREFERENZA and self.scuola['docenti'][t][1] > 0 else 0):
-                presto = [[(x(v, g, h), 1) for v in voci_del_docente[t]] for h in range(min(self.scuola['docenti'][t][1], O))]
-                if any(presto):
-                    for termini in presto:
-                        regola(termini + [(self.incognite, -1)], -1, 0)
-                    self.pagate.append(self.incognite)
-                    self.pesi.append(self.scuola['pesi']['entrata'])
-                    self.incognite += 1
-        # regola 3, l'ora di uscita come preferenza: allo stesso modo, per le lezioni dall'uscita in poi
-        for t in range(T):
-            for g in range(G if self.modo('uscita', t) == PREFERENZA and self.scuola['docenti'][t][2] < O else 0):
-                tardi = [[(x(v, g, h), 1) for v in voci_del_docente[t]] for h in range(self.scuola['docenti'][t][2], O)]
-                if any(tardi):
-                    for termini in tardi:
-                        regola(termini + [(self.incognite, -1)], -1, 0)
-                    self.pagate.append(self.incognite)
-                    self.pesi.append(self.scuola['pesi']['uscita'])
-                    self.incognite += 1
-        # regola 6, le ore di lezione di un docente in un giorno, in tutte le classi: al massimo `lezioni`. E regola 3,
-        # il giorno libero qualunque, nella stessa riga: se f dice che il giorno e' libero, le lezioni sono zero
-        # (lezioni del giorno + lezioni * f <= lezioni), e di giorni liberi il docente ne segna uno solo.
-        # (Una riga per giorno invece di una per ora: sono meno righe, e il risolutore non va peggio.)
-        lezioni = min(self.scuola['lezioni_al_giorno'], O)
-        for t in range(T):
+                    for h in range(self.O):
+                        self._riga([(self.x(v, g, h), 1) for v in sue] + [(z, -1)], -1, 0)
+                self._riga(insegna, 0, massime, ('materie', t))
+
+    def _entrata_e_uscita(self):
+        """Regola 3, l'ora di ingresso e quella di uscita come preferenza: per docente e giorno un'incognita «pagata»,
+        che vale almeno quanto ogni sua lezione prima dell'ingresso (o dall'uscita in poi). In un'ora ne ha al massimo
+        una (regola 2). Prima tutte quelle dell'ingresso, poi tutte quelle dell'uscita."""
+        for regola in ('entrata', 'uscita'):
+            for t in range(self.T):
+                ingresso, uscita = self.scuola['docenti'][t][1:3]
+                fuori = range(min(ingresso, self.O)) if regola == 'entrata' else range(uscita, self.O)
+                if self.modo(regola, t) != PREFERENZA or not fuori:
+                    continue
+                for g in range(self.G):
+                    ore_fuori = [self._lezione(t, g, h) for h in fuori]
+                    if any(ore_fuori):
+                        pagata = self._nuova_pagata(self.scuola['pesi'][regola])
+                        for termini in ore_fuori:
+                            self._riga(termini + [(pagata, -1)], -1, 0)
+
+    def _lezioni_al_giorno(self):
+        """Regola 6, le ore di lezione di un docente in un giorno, in tutte le classi: al massimo `lezioni`. E regola 3,
+        il giorno libero qualunque, nella stessa riga: se f dice che il giorno e' libero, le lezioni sono zero
+        (lezioni del giorno + lezioni * f <= lezioni), e di giorni liberi il docente ne segna uno solo.
+        (Una riga per giorno invece di una per ora: sono meno righe, e il risolutore non va peggio.)"""
+        lezioni, O = min(self.scuola['lezioni_al_giorno'], self.O), self.O
+        for t in range(self.T):
             libero = t in self.inizio_f
-            if self.spiega:
-                # (per spiegare, le due richieste in due righe: le ore di lezione al giorno, e il giorno libero)
-                for g in range(G):
-                    del_giorno = [(x(v, g, h), 1) for v in voci_del_docente[t] for h in range(O)]
+            for g in range(self.G):
+                # (voce per voce, e dentro la voce ora per ora)
+                del_giorno = [(self.x(v, g, h), 1) for v in self.voci_del_docente[t] for h in range(O)]
+                if self.spiega:
+                    # per spiegare, le due richieste in due righe: le ore di lezione al giorno, e il giorno libero
                     if lezioni < O:
-                        regola(del_giorno, 0, lezioni, ('giornata', t))
+                        self._riga(del_giorno, 0, lezioni, ('giornata', t))
                     if libero:
-                        regola(del_giorno + [(self.f(t, g), lezioni)], 0, lezioni, ('libero', t))
-            elif lezioni < O or libero:   # (con giornate corte e senza giorno da scegliere non c'e' niente da chiedere)
-                for g in range(G):
-                    regola([(x(v, g, h), 1) for v in voci_del_docente[t] for h in range(O)]
-                           + ([(self.f(t, g), lezioni)] if libero else []), 0, lezioni)
+                        self._riga(del_giorno + [(self.f(t, g), lezioni)], 0, lezioni, ('libero', t))
+                elif lezioni < O or libero:   # (giornate corte e nessun giorno da scegliere: niente da chiedere)
+                    self._riga(del_giorno + ([(self.f(t, g), lezioni)] if libero else []), 0, lezioni)
             if libero:
-                regola([(self.f(t, g), 1) for g in range(G)], 1, 1)
-        # regola 6: le ore buche di un docente in un giorno. `lezione[h]` sono i termini della somma «ha lezione
-        # nell'ora h». Le tre richieste della regola (a, b, c: vedi in cima) e, quando la regola e' una preferenza,
-        # il tetto. Con PREFERENZA ogni docente e giorno ha un'incognita «pagata»: se vale 1 le righe a, b e c di quel
-        # giorno non chiedono piu' niente (il termine in piu' le rende sempre vere), e si paga 1.
+                self._riga([(self.f(t, g), 1) for g in range(self.G)], 1, 1)
+
+    def _ore_buche(self):
+        """Regola 6: le ore buche di un docente in un giorno. Le tre richieste della regola (a, b, c: vedi in cima) e,
+        quando la regola e' una preferenza, il tetto. Con PREFERENZA ogni docente e giorno ha un'incognita «pagata»:
+        se vale 1 le righe a, b e c di quel giorno non chiedono piu' niente (il termine in piu' le rende sempre
+        vere), e si paga il peso."""
+        O = self.O
         buche, massime = self.scuola['buche_al_giorno'], self.scuola['lezioni_al_giorno']
-        minime, tetto = self.scuola['ore_per_una_buca'], self.scuola['tetto_buche']
-        for t in range(T):
+        altre = self.scuola['ore_per_una_buca'] - 2   # b: oltre alle due lezioni che fanno il buco, quante altre
+        tetto = self.scuola['tetto_buche']
+        for t in range(self.T):
             come = self.modo('buche', t)   # (come vale la regola per questo docente)
-            for g in range(G if come != NIENTE else 0):
-                lezione = [[(x(v, g, h), 1) for v in voci_del_docente[t]] for h in range(O)]
+            if come == NIENTE:
+                continue
+            for g in range(self.G):
+                lezione = [self._lezione(t, g, h) for h in range(O)]
                 if not any(lezione):
                     continue
-                pagata = None
-                if come == PREFERENZA:
-                    pagata = self.incognite
-                    self.incognite += 1
-                    self.pagate.append(pagata)
-                    self.pesi.append(self.scuola['pesi']['ore_buche'])
+                pagata = self._nuova_pagata(self.scuola['pesi']['ore_buche']) if come == PREFERENZA else None
+                # paga(quanto): il termine della pagata nella riga (niente se la regola non e' una preferenza)
+                paga = lambda quanto: [(pagata, quanto)] if pagata is not None else []
                 for a in range(O):
                     for b in range(a + 2, O):
+                        # le lezioni nelle due ore a e b, quelle tra le due, e quelle fuori
                         estremi = lezione[a] + lezione[b]
                         in_mezzo = [termine for h in range(a + 1, b) for termine in lezione[h]]
                         fuori = [termine for h in range(O) if h < a or h > b for termine in lezione[h]]
+                        saltate = b - a - 1   # le ore tra a e b
                         # il tetto (tassativo): tra a e b ne puo' saltare al massimo `tetto`
-                        if come in (TETTO, PREFERENZA) and b - a - 1 > tetto:
-                            oltre = b - a - 1 - tetto
-                            regola(in_mezzo + [(i, -oltre * k) for i, k in estremi], -oltre, O)
+                        if come in (TETTO, PREFERENZA) and saltate > tetto:
+                            oltre = saltate - tetto
+                            self._riga(in_mezzo + [(i, -oltre * k) for i, k in estremi], -oltre, O)
                         if come == TETTO:
                             continue
-                        paga = lambda quanto: [(pagata, quanto)] if pagata is not None else []
                         # a. mai piu' di `buche` ore buche: tra a e b ne puo' saltare solo `buche`
-                        troppe = b - a - 1 - buche
+                        troppe = saltate - buche
                         if troppe > 0:
-                            regola(in_mezzo + [(i, -troppe * k) for i, k in estremi] + paga(troppe), -troppe, 2 * O,
-                                   ('buche', t))
-                        # b. un buco tra a e b solo se quel giorno le lezioni sono almeno `minime`: oltre a quelle
-                        #    due deve averne almeno `minime - 2` altre
-                        altre = minime - 2
+                            self._riga(in_mezzo + [(i, -troppe * k) for i, k in estremi] + paga(troppe),
+                                       -troppe, 2 * O, ('buche', t))
+                        # b. un buco tra a e b solo se quel giorno le lezioni sono almeno `ore_per_una_buca`: oltre a
+                        #    quelle due deve averne almeno `altre`
                         if altre > 0:
-                            regola(fuori + [(i, (altre + 1) * k) for i, k in in_mezzo]
-                                   + [(i, -altre * k) for i, k in estremi] + paga(altre), -altre, O * (altre + 2),
-                                   ('buche', t))
+                            self._riga(fuori + [(i, (altre + 1) * k) for i, k in in_mezzo]
+                                       + [(i, -altre * k) for i, k in estremi] + paga(altre),
+                                       -altre, O * (altre + 2), ('buche', t))
                 # c. chi fa il massimo delle ore deve avere la pausa: mai `massime` ore tutte di seguito
                 if buche and come != TETTO:
                     for a in range(O - massime + 1):
-                        regola([termine for h in range(a, a + massime) for termine in lezione[h]]
-                               + ([(pagata, -1)] if pagata is not None else []), -1, massime - 1, ('buche', t))
-        # regola 8: in ogni ora, per ogni tipo di aula, le lezioni che lo chiedono non sono piu' delle aule
-        for tipo, quante in sorted(self.aule_del_tipo.items()):
+                        di_seguito = [termine for h in range(a, a + massime) for termine in lezione[h]]
+                        self._riga(di_seguito + paga(-1), -1, massime - 1, ('buche', t))
+
+    def _aule_bastano(self):
+        """Regola 8: in ogni ora, per ogni tipo di aula, le lezioni che lo chiedono non sono piu' delle aule. (Se le
+        classi che usano quel tipo non sono piu' delle aule, bastano sempre: niente righe.)"""
+        for tipo, sue_aule in sorted(self.aule_del_tipo.items()):
             sue = [v for v in range(self.V) if self.tipo_della_voce[v] == tipo]
-            if len({self.voci[v][0] for v in sue}) > len(quante):   # (se le classi che lo usano sono poche, bastano)
-                for g in range(G):
-                    for h in range(O):
-                        regola([(x(v, g, h), 1) for v in sue], 0, len(quante), ('aule', tipo))
-        # regola 9: ogni lezione bloccata e' nella sua cella (se li' i suoi docenti non possono esserci, la x ha
-        # massimo 0, e il caso risulta impossibile)
+            if len({self.voci[v][0] for v in sue}) <= len(sue_aule):
+                continue
+            for g in range(self.G):
+                for h in range(self.O):
+                    self._riga([(self.x(v, g, h), 1) for v in sue], 0, len(sue_aule), ('aule', tipo))
+
+    def _bloccate(self):
+        """Regola 9: ogni lezione bloccata e' nella sua cella. (Se li' i suoi docenti non possono esserci, la x ha
+        massimo 0, e il caso risulta impossibile.)"""
         for i, (v, g, h) in enumerate(self.scuola.get('bloccate', [])):
-            regola([(x(v, g, h), 1)], 1, 1, ('bloccata', i))
-        # con `spiega`, le incognite vietate (vedi vietate) non hanno massimo 0: ognuna ha una riga «vale al massimo
-        # quanto la rinuncia» per ogni richiesta che la vieta
-        if self.spiega:
-            for incognita, richiesta in self._divieti():
-                regola([(incognita, 1)], 0, 0, richiesta)
-        # la tabella: i termini, appiattiti in (incognita, coefficiente, incognita, coefficiente...), e per ogni termine
-        # il numero della sua riga. Gli indici gia' interi a 32 bit: scipy non deve scorrerli per scegliere il tipo
-        coppie = np.fromiter(chain.from_iterable(termini_di_tutte), dtype=np.float64, count=2 * len(termini_di_tutte))
-        righe = np.repeat(np.arange(len(minimi), dtype=np.int32), lunghezze)
-        tabella = coo_matrix((coppie[1::2], (righe, coppie[0::2].astype(np.int32))),
-                             shape=(len(minimi), self.incognite)).tocsr()
-        return tabella, minimi, massimi
+            self._riga([(self.x(v, g, h), 1)], 1, 1, ('bloccata', i))
 
     def _divieti(self):
         """Le incognite che una richiesta della scuola vieta (devono valere 0), con la richiesta che le vieta: coppie
