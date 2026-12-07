@@ -20,7 +20,8 @@ tutto in Python», e la ricerca in C «toglila da main»). Vedi `LEGGIMI.md` e, 
   più, e i test non girano più sul Raspberry: li esegue solo GitHub, e la pagina cambia i casi che GitHub
   esegue (`prove/casi.json`) e ne mostra i risultati (ramo `test-risultati`). Mostra
   soltanto: i casi e gli orari li fa il programma.
-- Lezioni bloccate a mano (regola 9, 7 dicembre 2026): vedi `DESCRIZIONE.md`, capitolo 25.
+- Lezioni bloccate a mano (regola 9, 7 dicembre 2026) e la spiegazione di «impossibile» (`esatto.spiega`): vedi
+  `DESCRIZIONE.md`, capitoli 25 e 26. `spiega` usa `_Conti(spiega=True)`: senza, i conti devono restare identici.
 - **Attenzione: il sito fa commit in `main`** (con il token di GitHub che sta sul Raspberry) ogni volta che Alb
   cambia i casi o il tempo dei test dalla pagina: tocca solo `prove/casi.json`. Prima di un commit:
   `git pull --rebase origin main`. Quel file non si riscrive da qui senza chiederlo.

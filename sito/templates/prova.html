@@ -18,7 +18,7 @@
   {% else %}<button class="secondario" id="rifai" hidden></button>{% endif %}
   <a href="{{ url_for('stampa', n=i.numero) }}" id="stampa" hidden>Stampa l'orario</a>
 </div>
-<p id="messaggio" class="messaggio" hidden></p>
+<div id="messaggio" class="messaggio" hidden></div>
 <div id="verifica" class="riquadro" hidden></div>
 
 <h2>L'orario</h2>
@@ -98,6 +98,22 @@ function mostraStato(s) {
   const box = document.getElementById('messaggio');
   box.hidden = !perche;
   if (perche) box.textContent = perche;
+  if (esito === 'impossibile') mostraPerche(s.perche, box);
+}
+
+// con «impossibile»: che cosa cambiare nei dati perche' un orario ci sia (orario/esatto.py, spiega). Ogni modo e'
+// un gruppo di richieste da cambiare insieme
+function mostraPerche(p, box) {
+  if (p === 'in corso') return void box.insertAdjacentHTML('beforeend', '<br><span class="nota">Cerco che cosa lo rende impossibile…</span>');
+  if (!p) return;
+  if (!p.modi.length) return void box.insertAdjacentHTML('beforeend', '<br><span class="nota">Non sono riuscito a capire che cosa lo rende impossibile nel tempo che avevo.</span>');
+  const modo = m => m.length === 1 ? esc(m[0]) : 'cambiare insieme ' + m.map(esc).join('; ');
+  box.insertAdjacentHTML('beforeend', '<h3>Che cosa lo rende impossibile</h3>' +
+    (p.modi.length === 1 ? `<p>Basta cambiare ${p.modi[0].length === 1 ? 'questa richiesta' : 'insieme queste richieste'}:</p>` +
+      '<ul class="problemi">' + p.modi[0].map(r => `<li>${esc(r)}</li>`).join('') + '</ul>'
+     : '<p>Basta una di queste cose:</p><ul class="problemi">' + p.modi.map(m => `<li>${modo(m)}</li>`).join('') + '</ul>') +
+    '<p class="nota">Cambiarle vuol dire, a seconda: meno ore, un\'altra entrata o uscita, un altro giorno libero, un\'aula in più, sbloccare la lezione. Con tutte le altre richieste della scuola come sono, un orario c\'è' +
+    (p.sicuro ? '; e ogni richiesta dell\'elenco serve: rimettendone una come prima l\'orario torna impossibile.' : ' (qualche verifica non ha finito in tempo: forse una richiesta dell\'elenco non serve).') + '</p>');
 }
 
 // con delle preferenze: quante giornate di docente non le rispettano, e se si puo' fare meglio

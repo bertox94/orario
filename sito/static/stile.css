@@ -161,7 +161,7 @@ table.settimana td span { color: var(--tenue); }
 /* sulla carta: niente menu ne' tasti, nero su bianco, un foglio per pagina */
 @media print {
   body { background: #fff; color: #000; }
-  header.testata, .non-stampare, p.messaggio { display: none !important; }
+  header.testata, .non-stampare, p.messaggio, #messaggio { display: none !important; }
   main { max-width: none; padding: 0; }
   h1 { font-size: 15px; margin: 0 0 6px; font-style: normal; }
   h1::after { display: none; }

@@ -18,6 +18,9 @@ Lo stato:
      "orario": [voce | -1, ...]                                     con «trovato»: una voce per cella
      "aule": [aula | -1, ...]                                       con «trovato»: l'aula di ogni cella
      "verifica": {"ok": 0 | 1, "controlli": [[regola, 0 | 1, dove], ...]}}   con «trovato» (verifica.py)
+     "perche": {"modi": [[richiesta, ...], ...], "sicuro", "secondi"}   con «impossibile»: le richieste della
+                                                                    scuola che, cambiate, rendono possibile un
+                                                                    orario (esatto.spiega); intanto «in corso»
 
 Esce con 0, o con 2 se il comando non va o il caso non si legge o non si genera.
 """
@@ -54,7 +57,16 @@ def _risolvi(caso, file_stato, tempo):
         if file_stato:
             _scrivi(dict(stato, **dei_metodi), file_stato)
     dei_metodi = insieme.risolvi(s, tempo, scrivi_intanto)
-    # 4. lo stato finale (ogni orario trovato e' gia' stato ricontrollato, regola per regola: insieme.py)
+    # 4. se un orario non esiste: perche' (le richieste della scuola da cambiare: esatto.spiega). Ci vuole un po':
+    #    intanto lo stato dice che si sta cercando
+    if dei_metodi['esito'] == insieme.IMPOSSIBILE:
+        try:
+            from . import esatto
+            scrivi_intanto(dict(dei_metodi, perche='in corso'))
+            dei_metodi['perche'] = esatto.spiega(s, min(120, max(30, tempo / 3)))
+        except ImportError:   # (senza scipy: niente spiegazione)
+            pass
+    # 5. lo stato finale (ogni orario trovato e' gia' stato ricontrollato, regola per regola: insieme.py)
     _scrivi(dict(stato, **dei_metodi, in_corso=0), file_stato)
 
 

@@ -71,6 +71,9 @@ stessa materia e gli stessi docenti si sommano.
 8. **Le aule.** Ogni lezione è in un'aula del tipo che la sua materia chiede, e in un'aula c'è una classe per volta.
 9. **Le lezioni bloccate.** Se la scuola ha messo a mano delle lezioni in un posto preciso, sono lì.
 
+Quando un orario non esiste, il programma dice che cosa cambiare nei dati perché esista (le ore di una lezione, il
+giorno libero o l'entrata di un docente, una lezione bloccata...).
+
 ## Il sito
 
 ```

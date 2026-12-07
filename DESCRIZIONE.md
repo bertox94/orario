@@ -33,6 +33,7 @@ Indice
 23. I test delle regole
 24. Le regole che una scuola può avere come preferenza
 25. Le lezioni bloccate a mano
+26. Perché un orario è impossibile
 
 ---
 
@@ -395,7 +396,10 @@ arriva a `verifica` non è un orario di quel caso.
  "metodi": {"highs": {"esito", "secondi", "verificato", "costo", "ottimo"}, "cpsat": {...}},   capitolo 20
  "orario": [voce | -1, ...],            solo con «trovato»: un numero per cella
  "aule": [aula | -1, ...],              solo con «trovato»: l'aula di ogni cella
- "verifica": {"ok": 0 | 1, "controlli": [[regola, 0 | 1, dove], ...]}}   solo con «trovato»
+ "verifica": {"ok": 0 | 1, "controlli": [[regola, 0 | 1, dove], ...]},   solo con «trovato»
+ "perche": {"modi": [[richiesta, ...], ...], "sicuro": true | false, "secondi": S}}
+                                        solo con «impossibile»: che cosa cambiare (capitolo 26); «in corso»
+                                        mentre lo cerca
 ```
 
 ## 9. Il sito: com'è fatto
@@ -1050,3 +1054,37 @@ il programma fa il resto dell'orario intorno.
   classe; ogni clic su una lezione la sceglie (sfondo lilla) o la toglie; **Blocca nella scuola (N)** le aggiunge alle
   lezioni bloccate della scuola (`/prova/N/blocca`; una già bloccata nella stessa cella si sostituisce). Con
   «Rifai» la prova nuova le tiene dove sono. Nella vista per classe le lezioni bloccate hanno il bordo lilla.
+
+## 26. Perché un orario è impossibile
+
+(7 dicembre 2026, richiesta di Alb.) Quando un orario non esiste, il programma cerca che cosa lo rende impossibile:
+le **richieste** della scuola che, cambiate insieme, lo rendono possibile (`esatto.spiega`).
+
+- Le richieste sono quelle che si cambiano nei dati (`SI_CAMBIANO`): le ore di una lezione; l'entrata, l'uscita e il
+  giorno libero di un docente (preciso o «uno qualunque»); le prime ore con lezione di una classe; le aule di un
+  tipo; una lezione bloccata; le ore buche di un docente, quando sono un obbligo. Le altre regole (una cosa per
+  cella, un docente in una classe per volta, al massimo 5 ore al giorno, 4 materie, 3 ore di seguito in una
+  classe...) restano sempre: non si cambiano dalla pagina.
+- Come: i conti di HiGHS con le sole regole tassative, ma ogni richiesta ha un'incognita «rinuncia» che, se vale 1,
+  la toglie (una riga che fa parte di una richiesta diventa due, una per il minimo e una per il massimo, ognuna con
+  la rinuncia moltiplicata per la distanza che la somma può avere da lì; le incognite vietate dalla regola 3 e dalle
+  prime ore diventano righe «al massimo quanto la rinuncia»). Senza la spiegazione i conti sono esattamente quelli
+  di sempre. Poi solo domande sì/no, in cui HiGHS è veloce (rendere minimo il numero delle rinunce, provato, era
+  lento e dava risposte con molte richieste di troppo):
+  1. per qualche secondo (un sesto del tempo, almeno 5) si cerca un orario con poche rinunce; le richieste che
+     rispetta si tengono, le altre sono i candidati;
+  2. si rimette un candidato alla volta (prima le lezioni bloccate, poi giorni liberi, entrate, uscite, ore buche,
+     aule, prime ore, per ultime le ore delle lezioni): se un orario c'è ancora, resta rimesso. Quelli che restano
+     tolti sono un **modo**: rimettendone uno qualunque l'orario torna impossibile;
+  3. altri modi, fino a tre: da capo, chiedendo che almeno una richiesta di ogni modo già trovato resti. Si tengono
+     i modi corti (al massimo il doppio del più corto, o 2).
+  Una domanda senza risposta nel suo tempo vale un no (la richiesta resta tolta) e il risultato non è «sicuro».
+- Lo fa il comando `risolvi` dopo «impossibile», con un terzo del tempo della prova (tra 30 e 120 secondi): intanto
+  lo stato ha `"perche": "in corso"`, poi `{"modi", "sicuro", "secondi"}`.
+- Nella pagina della prova, sotto «Un orario non esiste…»: «Cerco che cosa lo rende impossibile…», poi **Che cosa lo
+  rende impossibile**: «Basta cambiare questa richiesta» (o «insieme queste richieste»), oppure, con più modi, «Basta
+  una di queste cose», con le richieste in parole («le 15 ore di Storia con Bardack in C01», «il giorno libero di
+  Zelda (Ven)», «la lezione bloccata di Diritto con Bardack in C03, Mar alle 10»...).
+- Provato qui su casi resi impossibili: una lezione con 12 ore in più (trova quella lezione, in 35 secondi); due
+  lezioni bloccate dello stesso docente alla stessa ora in due classi (trova le due lezioni bloccate, come due modi,
+  in 25 secondi).
