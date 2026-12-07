@@ -89,7 +89,7 @@ python3 -m sito avvia --host 0.0.0.0 --porta 8000   # visibile dalla rete locale
   dall'orario di una prova. In fondo all'elenco, «Scarica tutte le scuole» e «Carica dalla copia».
 - **Test**: li esegue GitHub una volta alla settimana, a ogni modifica del programma, e quando lo si chiede dalla
   pagina. Sono due: le regole (orari giusti e orari rovinati apposta, giudicati dalla verifica e dai due metodi, che
-  devono essere d'accordo: `prove/regole.py`) e i casi (240 scuole casuali di cui si rifà l'orario). La pagina cambia
+  devono essere d'accordo: `prove/regole.py`) e i casi (480 scuole casuali di cui si rifà l'orario). La pagina cambia
   i casi che GitHub esegue (il file `prove/casi.json`: ogni cambiamento è un commit in `main`) e mostra i
   risultati dell'ultima esecuzione e che cosa è cambiato rispetto a quella prima. Per cambiare i casi serve un token di GitHub nel file
   `sito/lavoro/github_token` (`DESCRIZIONE.md`, capitolo 16).

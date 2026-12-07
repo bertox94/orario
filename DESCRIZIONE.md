@@ -890,7 +890,8 @@ solo i casi); dal tasto «Esegui adesso su GitHub» del sito; o a mano dal tasto
 quinta mette insieme i risultati, scrive il riepilogo e pubblica i risultati per il sito nel ramo
 `test-risultati`. I casi e i secondi per caso sono quelli di `prove/casi.json` (in partenza: semi 0–19,
 classi 3–14, senza e con ritardi, cioè 480 casi, 30 secondi l'uno; dal 7 dicembre 2026 solo i 240 che erano «con
-ritardi», perché i casi «senza» non ci sono più: altri si aggiungono dalla pagina, per esempio semi 20–39). Lanciando a mano si possono scrivere semi,
+ritardi», perché i casi «senza» non ci sono più; dalla stessa sera, su richiesta di Alb, anche i semi 20–39: semi
+0–39 × classi 3–14, cioè 480 casi, 30 secondi l'uno). Lanciando a mano si possono scrivere semi,
 classi e secondi: allora fa quelli, come prova, e non pubblica i risultati.
 
 **Lo script** (`prove/casi.py`). Per ogni caso lancia i due metodi insieme (`orario/insieme.py`) e tiene:

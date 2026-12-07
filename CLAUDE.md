@@ -37,7 +37,7 @@ tutto in Python», e la ricerca in C «toglila da main»). Vedi `LEGGIMI.md` e, 
   capitolo 23). Dopo una modifica a una regola va rifatto: `python3 prove/regole.py` (qui solo con HiGHS).
 - I test su GitHub partono una volta alla settimana, a ogni push in `main` che tocca `orario/`, e a richiesta (dal
   sito o con `gh`): non più ogni notte.
-- `prove/casi.py` e `.github/workflows/test.yml`: i casi che GitHub fa girare (240: semi 0–19 × classi 3–14) con i due metodi sulle
+- `prove/casi.py` e `.github/workflows/test.yml`: i casi che GitHub fa girare (480: semi 0–39 × classi 3–14) con i due metodi sulle
   sue macchine (gratis: il repository è pubblico). È il solo posto, oltre al Raspberry, dove gira il vero CP-SAT.
   Fino al 30 novembre 2026 si chiamavano «notturni» (`prove/notturno.py`, `prove/notturni.json`, `notturni.yml`,
   `sito/notturni.py`, ramo `notturni-risultati`): rinominati su richiesta di Alb. Il ramo `notturni-risultati`
