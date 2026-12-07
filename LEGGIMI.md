@@ -27,7 +27,7 @@ ogni pagina del sito, i limiti), è in `DESCRIZIONE.md`.
 
 ```
 pip install -r sito/requirements.txt
-python3 -m orario genera 10 3 1 > caso.txt     # seme 10, 3 classi, con ritardi
+python3 -m orario genera 10 3 > caso.txt       # seme 10, 3 classi (alcuni docenti entrano tardi)
 python3 -m orario risolvi caso.txt             # stampa lo stato, in JSON
 ```
 
@@ -89,7 +89,7 @@ python3 -m sito avvia --host 0.0.0.0 --porta 8000   # visibile dalla rete locale
   dall'orario di una prova. In fondo all'elenco, «Scarica tutte le scuole» e «Carica dalla copia».
 - **Test**: li esegue GitHub una volta alla settimana, a ogni modifica del programma, e quando lo si chiede dalla
   pagina. Sono due: le regole (orari giusti e orari rovinati apposta, giudicati dalla verifica e dai due metodi, che
-  devono essere d'accordo: `prove/regole.py`) e i casi (480 scuole casuali di cui si rifà l'orario). La pagina cambia
+  devono essere d'accordo: `prove/regole.py`) e i casi (240 scuole casuali di cui si rifà l'orario). La pagina cambia
   i casi che GitHub esegue (il file `prove/casi.json`: ogni cambiamento è un commit in `main`) e mostra i
   risultati dell'ultima esecuzione e che cosa è cambiato rispetto a quella prima. Per cambiare i casi serve un token di GitHub nel file
   `sito/lavoro/github_token` (`DESCRIZIONE.md`, capitolo 16).
@@ -101,5 +101,5 @@ Le scuole e gli orari fatti stanno in un database Postgres, se il sito ne ha l'i
 
 ## La prova automatica
 
-`python3 prove/prova.py`: 54 casi, di cui confronta il caso generato, l'esito e la verifica con `prove/attesi.json`.
+`python3 prove/prova.py`: 53 casi, di cui confronta il caso generato, l'esito e la verifica con `prove/attesi.json`.
 Deve finire con «tutto come atteso».

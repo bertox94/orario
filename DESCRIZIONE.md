@@ -48,8 +48,10 @@ Il **sito** (`sito/`) non calcola niente: lancia il programma e ne mostra i risu
 caso e il suo orario) e i **test su GitHub** (un elenco di casi rifatti tutti insieme, per vedere che cosa cambia
 quando cambia il programma).
 
-I casi sono **casuali ma riproducibili**: un caso è identificato da tre cose (un seme, il numero di classi, con o
-senza ritardi) e le stesse tre danno sempre la stessa scuola.
+I casi sono **casuali ma riproducibili**: un caso è identificato da due cose (un seme e il numero di classi) e le
+stesse due danno sempre la stessa scuola. In ogni caso alcuni docenti entrano tardi (i «ritardi»). Fino al 7
+dicembre 2026 i ritardi erano una terza scelta, con o senza; da allora, su richiesta di Alb, ci sono sempre (capitolo
+4).
 
 | Parola | Che cosa vuol dire |
 |---|---|
@@ -175,8 +177,8 @@ o lezioni, o se per una materia usata in una lezione non c'è nessuna aula del s
 
 ## 4. Il generatore dei casi casuali
 
-`python3 -m orario genera SEME CLASSI RITARDI` scrive un caso nel formato del capitolo 3. Lo stesso seme, lo stesso numero di
-classi e la stessa scelta sui ritardi danno **sempre lo stesso caso**: i test su GitHub e la prova automatica
+`python3 -m orario genera SEME CLASSI` scrive un caso nel formato del capitolo 3. Lo stesso seme e lo stesso numero di
+classi danno **sempre lo stesso caso**: i test su GitHub e la prova automatica
 rigenerano i casi dai semi, quindi cambiare qualunque cosa qui sotto (anche l'ordine in cui si chiedono i numeri
 casuali) cambia tutti i casi e tutti i risultati di riferimento.
 
@@ -206,12 +208,15 @@ I docenti prendono i nomi, nell'ordine, da un elenco fisso di personaggi di fant
    coppia, allo stesso modo si sceglie il codocente (escluso il docente) per le ore `insieme`.
 6. Il tentativo riesce se nessun docente ha meno di 5 ore, e ci sono almeno una lezione in coppia e una da soli.
 
-**I ritardi** (solo se chiesti, dopo il tentativo riuscito). `quanti = tra(1, docenti)`; si prendono i primi
+**I ritardi** (dopo il tentativo riuscito; fino al 7 dicembre 2026 solo se chiesti, da allora sempre: i casi sono
+quelli che prima erano «con ritardi», carattere per carattere, controllato su 1.980 casi; quelli «senza» non ci sono
+più). `quanti = tra(1, docenti)`; si prendono i primi
 `quanti` di un ordine casuale (per i da 0: si scambia il posto i con `tra(i, docenti − 1)`). Per ogni docente, in
 ordine di indice, se è tra quelli: `ingresso = tra(1, 2)` (la seconda o la terza ora; fino al 30 novembre 2026 `tra(1, 3)`), poi si anticipa di un'ora alla volta finché le sue ore
-stanno in `(6 − ingresso) × 6`. Con i ritardi un caso può non avere nessun orario.
+stanno in `(6 − ingresso) × 6`. Per i ritardi un caso può non avere nessun orario.
 
-**Che cosa si scrive.** Una riga di commento con seme, classi e ritardi; giorni, ore, obbligatorie; i docenti in
+**Che cosa si scrive.** Una riga di commento con seme e classi (`# seme S, K classi, con ritardi`: le ultime due parole
+restano da quando i ritardi erano una scelta, così il testo dei casi e la sua impronta non cambiano); giorni, ore, obbligatorie; i docenti in
 ordine di indice con il loro ingresso; poi, classe per classe, le lezioni nell'ordine mescolato: per ognuna una riga
 con le ore da solo (`ore − insieme`, se sono più di 0) e una riga con le ore in coppia (`insieme`, se ci sono).
 
@@ -240,7 +245,7 @@ docente, nell'ordine, si chiedono sempre quattro numeri, anche quando non servon
   ore). Tocca circa un docente su quaranta.
 - **Il giorno libero**, in tutti i casi, per tutti i docenti: con `sorte` fino a 25 il giorno preciso `giorno`;
   oltre, uno qualunque.
-- **L'uscita**, solo nei casi con i ritardi e solo per chi (dopo l'eventuale anticipo) entra alla prima ora, con
+- **L'uscita**, solo per chi (dopo l'eventuale anticipo) entra alla prima ora, con
   `sorte dell'uscita` fino a 30: esce dopo la quarta o la quinta ora (`uscita`), ritardata di un'ora alla volta
   finché `ore + 6 > min(uscita, 5) × 5` (6 è il margine). Tutti gli altri restano fino alla fine.
 
@@ -288,6 +293,18 @@ all'orario: in ogni cella la voce la cui x vale 1, altrimenti l'ora buca.
 le b, le c e le f); si scrive una riga per ogni regola; si segnano le incognite che devono valere 0 (regole 3 e
 7); si dà
 tutto al risolutore; dalla sua risposta si legge l'orario; a ogni lezione si dà la sua aula.
+
+**Le righe, regola per regola** (dal 7 dicembre 2026, richiesta di Alb: prima erano in una funzione sola).
+`_Conti.regole` chiama, sempre in quest'ordine, un metodo per regola: `_celle_e_docenti` (ora per ora: una cosa per
+cella, dopo la buca, una classe per volta), `_ore_delle_voci` (regola 1), `_in_una_classe` (4), `_materie` (5),
+`_entrata_e_uscita` (3, come preferenza), `_lezioni_al_giorno` (6, le ore di lezione, e 3, il giorno libero
+qualunque), `_ore_buche` (6), `_aule_bastano` (8), `_bloccate` (9); con `spiega`, in fondo, i divieti come righe
+(capitolo 26). Ognuno scrive le sue righe con `_riga(termini, minimo, massimo, richiesta)`. L'ordine non cambia la
+risposta ma cambia quanto ci mette il risolutore: per questo non si cambia (dividere la funzione non l'ha cambiato:
+tabelle identiche su 1.600 casi e modi). **La tabella** si costruisce alla fine in una volta: i termini di tutte le
+righe uno dopo l'altro, e quanti ne ha ogni riga; con numpy diventano la tabella sparsa (indici a 32 bit). Prima ogni
+termine si aggiungeva a tre elenchi: su una scuola da 60 classi i conti si scrivevano in 0,53 secondi, adesso in
+0,32, e `_buona_partenza` li riscrive a ogni domanda.
 
 Le aule non sono incognite: i conti chiedono solo che in ogni ora bastino. Quale aula tocca a ogni lezione si decide
 dopo, ora per ora (passaggio 6): la classe resta nell'aula dove era l'ora prima, se è del tipo giusto e libera;
@@ -370,14 +387,14 @@ rovinati apposta in vari modi, e danno lo stesso risultato regola per regola, co
 ## 7. I comandi
 
 ```
-python3 -m orario genera SEME CLASSI RITARDI
+python3 -m orario genera SEME CLASSI
 python3 -m orario risolvi CASO [--stato FILE] [--tempo SECONDI]
 python3 -m orario verifica CASO < ORARIO
 ```
 
 | Comando | Che cosa fa |
 |---|---|
-| `genera` | Scrive su stdout un caso casuale (capitolo 4). RITARDI: 1 con, 0 senza. |
+| `genera` | Scrive su stdout un caso casuale (capitolo 4), sempre con alcuni docenti che entrano tardi. |
 | `risolvi` | Cerca un orario per il caso e scrive lo stato (capitolo 8): su stdout alla fine, oppure in FILE, subito «in corso» e poi il risultato; il file si scrive a parte (`FILE.tmp`) e poi si rinomina, così chi legge trova sempre un file intero. `--tempo`: i secondi a disposizione (300 se non c'è). |
 | `verifica` | Ricontrolla un orario fatto da altri: su stdin un numero per cella (la voce; −1: ora buca), nell'ordine delle celle, e poi un altro numero per cella (l'aula; −1: ora buca). Scrive `{"orario": [...], "aule": [...], "verifica": {...}}`. |
 
@@ -393,8 +410,13 @@ arriva a `verifica` non è un orario di quel caso.
  "secondi": S,                          quando è arrivata quella risposta (se non c'è: quando hanno finito tutti)
  "celle": C,
  "scuola": {...},                       come nel capitolo 2
- "costo": N, "giornate": M, "ottimo": true | false,   con le ore buche come preferenza: capitolo 22
- "metodi": {"highs": {"esito", "secondi", "verificato", "costo", "ottimo"}, "cpsat": {...}},   capitolo 20
+ "trovato_a": S, "trovato_da": metodo,  quando è arrivato il primo orario valido, e di chi
+ "costo": N, "fuori": F, "giornate": M, "ottimo": true | false,
+                                        con delle preferenze (capitoli 22 e 24): il costo dell'orario (le
+                                        giornate fuori da una preferenza, pesate), quante sono, su quante
+                                        giornate di lezione, e se è dimostrato che meno non si può
+ "metodi": {"highs": {"esito", "secondi", "verificato", "costo", "ottimo", "partito_da"}, "cpsat": {...}},
+                                        capitolo 20 («partito_da»: "highs" se CP-SAT è ripartito da un suo orario)
  "orario": [voce | -1, ...],            solo con «trovato»: un numero per cella
  "aule": [aula | -1, ...],              solo con «trovato»: l'aula di ogni cella
  "verifica": {"ok": 0 | 1, "controlli": [[regola, 0 | 1, dove], ...]},   solo con «trovato»
@@ -518,20 +540,23 @@ i test delle regole (capitolo 23) e i casi. (`sito/test.py`, `sito/github.py`.)
   3600) e «Salva». **Esegui adesso su GitHub**: chiede a GitHub di rifare subito tutti i test (i risultati arrivano
   dopo circa 40 minuti).
 - **I cambiamenti.** I test delle regole che hanno cambiato esito, e i casi che rispetto alla volta prima hanno un esito diverso, oppure lo stesso esito con un
-  orario che ha più o meno giornate fuori dalla preferenza: seme, classi, ritardi, prima, adesso (verde se è
+  orario che ha più o meno giornate fuori dalla preferenza: seme, classi, prima, adesso (verde se è
   migliorato, rosso se è peggiorato). Si vedono dalla seconda esecuzione. Non c'è più la «presa visione»: il
   confronto è sempre con la volta prima.
 - **I test.** Una sola tabella: in cima i dieci test delle regole (capitolo 23), trattati come gli altri (il nome,
   l'esito «superato» o «fallito», per ogni metodo in quanti orari è d'accordo con la verifica, e il confronto con la
-  volta prima); sotto i casi. Un modulo per aggiungere casi: semi da… a…, classi da… a…, ritardi (senza e con / senza / con); al massimo
+  volta prima); sotto i casi. Un modulo per aggiungere casi: semi da… a…, classi da… a…; al massimo
   2000 per volta; quelli che ci sono già non si ripetono. «Togli i casi scelti», con le caselle. La tabella: seme,
-  classi, ritardi, esito (con le giornate fuori dalla preferenza, ★ se è il minimo), tempo del primo orario, HiGHS,
+  classi, esito (con le giornate fuori dalla preferenza, ★ se è il minimo), tempo del primo orario, HiGHS,
   CP-SAT («da HiGHS» nei casi della staffetta), e «rispetto alla volta prima». Un caso appena aggiunto è «non
   ancora eseguito». In alto: i casi per esito, quanti orari rispettano anche la preferenza e quante giornate
   restano fuori in tutto, e in quanti casi ogni metodo ha dato una risposta certa.
 
 **Dove stanno i casi.** Nel file `prove/casi.json` del repository, ramo `main`:
-`{"tempo": secondi per caso, "casi": [[seme, classi, ritardi 0 | 1], ...]}` (una riga per seme). È il file che GitHub
+`{"tempo": secondi per caso, "casi": [[seme, classi], ...]}` (una riga per seme). Fino al 7 dicembre 2026 un caso
+era `[seme, classi, ritardi 0 | 1]`: nei risultati scritti prima (e in un file dei casi scritto prima) un caso con 1
+è lo stesso caso di adesso, uno con 0 non si guarda più (`_caso` in `sito/test.py`, `caso` in `prove/casi.py`); così
+il confronto con la volta prima funziona anche a cavallo del cambiamento. È il file che GitHub
 legge a ogni esecuzione. Ogni cambiamento fatto dalla pagina (casi aggiunti, casi tolti, il tempo) è **un commit in `main`**
 fatto dal sito, con il messaggio «Test: … dal sito»: GitHub lo usa dall'esecuzione dopo (un cambiamento
 ai casi non ne fa partire una: per quello c'è «Esegui adesso»). Il sito rilegge
@@ -553,7 +578,7 @@ Il sito li legge da lì e li tiene in memoria due minuti. Se GitHub non si raggi
 |---|---|---|
 | `/` | GET | Porta a `/scuole`. |
 | `/scuole` | GET | L'elenco delle scuole e il modulo per crearne una. |
-| `/scuole/nuova` | POST | Crea una scuola (nome, partenza: `vuota` o `casuale`; con `casuale` anche seme, classi, ritardi). |
+| `/scuole/nuova` | POST | Crea una scuola (nome, partenza: `vuota` o `casuale`; con `casuale` anche seme e classi). |
 | `/scuola/N` | GET | La pagina di una scuola: i dati e gli orari fatti. |
 | `/scuola/N/salva` | POST | Salva: il corpo è JSON `{"nome", "dati"}`; risponde `{"problemi": [...]}`, o 400 con `{"errore"}`. |
 | `/scuola/N/orario` | POST | Fa partire una prova con i dati salvati (se non hanno problemi). |
@@ -568,8 +593,8 @@ Il sito li legge da lì e li tiene in memoria due minuti. Se GitHub non si raggi
 | `/scuole/carica` | POST | Aggiunge come scuole nuove quelle di un file di copia (`file`). |
 | `/ferma` | POST | Ferma la prova che gira. |
 | `/test` | GET | La pagina dei test su GitHub. |
-| `/test/aggiungi` | POST | Aggiunge casi (semi_da, semi_a, classi_da, classi_a, ritardi): un commit su GitHub. |
-| `/test/togli` | POST | Toglie casi (`casi`: «seme-classi-ritardi», separati da virgole): un commit su GitHub. |
+| `/test/aggiungi` | POST | Aggiunge casi (semi_da, semi_a, classi_da, classi_a): un commit su GitHub. |
+| `/test/togli` | POST | Toglie casi (`casi`: «seme-classi», separati da virgole): un commit su GitHub. |
 | `/test/impostazioni` | POST | Il tempo di ogni caso (secondi): un commit su GitHub. |
 | `/test/esegui` | POST | Chiede a GitHub di eseguire i test adesso. |
 
@@ -581,25 +606,31 @@ Il sito li legge da lì e li tiene in memoria due minuti. Se GitHub non si raggi
 | Materie, aule (massimi) | 60, 300 |
 | Lunghezza di un nome | al massimo 47 byte |
 | Ore di un docente in una classe in un giorno | al massimo 3, di seguito |
-| Classi di un docente in un giorno | al massimo 3 |
+| Materie di un docente in un giorno | al massimo 4 (fino al 30 novembre 2026: al massimo 3 classi) |
 | Laboratori e palestre dei casi casuali | uno ogni 24 ore di lezione la settimana che li chiedono |
 | Ore buche di un docente in un giorno | fino a 3 ore di lezione nessuna; con 4, nessuna o una; con 5, esattamente una |
 | Ore di lezione di un docente in un giorno | al massimo 5 |
-| Casi casuali | 6 giorni × 6 ore, 5 obbligatorie; 30–36 ore per classe; lezioni da 1 a 6 ore; 5–24 ore per docente; ingresso al più alla terza ora |
+| Ore buche come preferenza | tassativo solo il tetto: al massimo 2 in un giorno |
+| Peso di una preferenza | da 1 a 5 (se la scuola non lo dice: 1) |
+| Ingresso e uscita di un docente | entra al più tardi alla terza ora; esce al più presto dalla penultima |
+| Casi casuali | 6 giorni × 6 ore, 5 obbligatorie; 30–36 ore per classe; lezioni da 1 a 6 ore; 5–24 ore per docente; sempre alcuni docenti in ritardo, che entrano al più alla terza ora |
 | Tentativi del generatore | 20.000 |
 | Classi di un caso casuale | in pratica fino a circa 70; da 84 in su mai |
 | Tempo di una prova | 300 secondi (o quelli della variabile `SITO_TEMPO`) |
+| Tempo di una scuola fatta di notte | 2 ore (o i secondi della variabile `SITO_TEMPO_NOTTE`), dalle 23 alle 6 |
 | Tempo di un caso dei test su GitHub | da 1 a 3600 secondi (in partenza 30) |
 | Casi dei test aggiunti per volta | al massimo 2000 |
-| Aggiornamento delle pagine | prova: ogni 1 s; test: ogni 2 s |
+| Aggiornamento delle pagine | prova: ogni 1 s, mentre gira; la pagina dei test non si aggiorna da sola (i test li fa GitHub) |
+| Risposte di GitHub tenute in memoria dal sito | 120 secondi |
+| Altre variabili del sito | `SITO_LAVORO` (la cartella dei dati), `SITO_SEGRETO` (la chiave dei messaggi tra una pagina e l'altra; se manca, una a caso a ogni avvio), `SITO_REPO` (il repository: `bertox94/orario`), `SITO_GITHUB_API` e `SITO_GITHUB_RAW` (gli indirizzi di GitHub: servono solo a provare il sito con un GitHub finto) |
 
 Il programma non ha un limite di «nodi»: l'unico limite è il tempo.
 
 ## 15. La prova automatica e le verifiche da rifare dopo una modifica
 
-`python3 prove/prova.py` genera **54 casi** e ne cerca l'orario, con 10 secondi l'uno: semi da 0 a 5 × classi 3, 5,
-8, 12 × senza e con ritardi, più (10, 3, con), (37, 3, con), (4, 7, con), (1, 14, con), (2, 20, senza), (3, 30,
-con). Di ognuno confronta con `prove/attesi.json` tre cose: l'impronta del caso generato (i primi 12 caratteri dello
+`python3 prove/prova.py` genera **53 casi** e ne cerca l'orario, con 10 secondi l'uno: semi da 0 a 11 × classi 3, 5,
+8, 12, più (37, 3), (4, 7), (1, 14), (2, 20), (3, 30). (Fino al 7 dicembre 2026 erano 54: semi da 0 a 5 senza e con
+ritardi, più (10, 3) e gli altri, con (2, 20) senza.) Di ognuno confronta con `prove/attesi.json` tre cose: l'impronta del caso generato (i primi 12 caratteri dello
 SHA-256 del testo: se cambia, è cambiato il generatore), l'esito, e se l'orario passa la verifica. «Limite di tempo»
 non è una risposta (dipende dal computer): un caso che finisce al limite, nella prova o nei risultati attesi, si
 confronta solo per l'impronta, e alla fine si dice quanti sono. I tempi non si confrontano. Con `--aggiorna`
@@ -611,7 +642,7 @@ Dopo ogni modifica al programma:
    è voluto, cambiano tutti i casi di tutti i semi, e i risultati dei test su GitHub non sono più confrontabili.
 3. Se si tocca `esatto.py`: ogni orario trovato deve passare la verifica, e nessun caso deve passare da «trovato» a
    «impossibile» o il contrario (sono risposte certe: una delle due sarebbe sbagliata). Va rifatto su tanti casi,
-   non solo sui 54.
+   non solo sui 53.
 4. Se si tocca `verifica.py`: deve continuare a riconoscere gli orari rovinati (scambiare due celle, mettere una
    buca, una voce di un'altra classe…), regola per regola.
 
@@ -664,6 +695,7 @@ sito/github.py                   leggere e scrivere su GitHub il file dei casi, 
 sito/programma.py                generare un caso e lanciare il programma
 sito/archivio.py                 dove stanno scuole, prove e notte: il database Postgres, o i file JSON
 sito/templates/                  base, scuole, scuola, prova, stampa, test, errore (HTML, con il loro JavaScript)
+sito/requirements.txt            i pacchetti Python del sito e del programma (pip install -r)
 sito/static/stile.css            lo stile
 prove/prova.py, attesi.json      la prova automatica
 prove/casi.py                i test su GitHub (li lancia GitHub)
@@ -699,7 +731,7 @@ Dove sono le versioni di prima:
 ## 19. Le scuole scritte a mano: le pagine «Scuole»
 
 Il sito tiene i dati delle scuole e ne fa fare l'orario. Una scuola si scrive a mano oppure si genera a caso (un
-caso casuale: seme, classi, ritardi) e poi, se si vuole, si cambia.
+caso casuale: seme e classi) e poi, se si vuole, si cambia.
 
 **I dati di una scuola** (`sito/scuole.py`; una riga della tabella `scuole`, o un file JSON per scuola), con i
 nomi scritti per esteso:
@@ -720,12 +752,12 @@ casuale il sito controlla subito, con HiGHS e le sole regole fisse (`esatto.poss
 massimo 15), se un orario esiste. Se è dimostrato che non esiste prova il seme dopo, e così via (fino a 40 semi o 60
 secondi): la scuola nasce dal primo seme che non è impossibile, e un messaggio dice quale seme è stato usato al
 posto di quello scritto. Una scuola di cui in 15 secondi non si riesce a sapere niente va bene così: impossibile non
-è. Con i ritardi circa sei scuole su dieci non hanno un orario, quindi capita spesso di saltare uno o due semi. Il
+è. Per i docenti in ritardo molte scuole a caso non hanno un orario, quindi capita spesso di saltare uno o due semi. Il
 generatore non cambia: i casi dei test su GitHub restano gli stessi, impossibili compresi.
 
 **L'elenco** (`/scuole`). Un modulo per una scuola nuova: il nome (se manca: «Scuola N») e da che cosa si parte: una
 scuola vuota (sei giorni da Lun a Sab, sei ore da 08 a 13, 5 prime ore con lezione, nient'altro) oppure un caso
-casuale (seme, classi, ritardi: i suoi dati diventano quelli della scuola). Sotto, le scuole dalla più recente: nome
+casuale (seme e classi: i suoi dati diventano quelli della scuola). Sotto, le scuole dalla più recente: nome
 (collegamento), classi, docenti, lezioni, quando è stata modificata, «Elimina» (chiede conferma).
 
 **La pagina di una scuola** (`/scuola/N`). In alto il nome (un campo), **Salva**, **Fai l'orario**, e lo stato
@@ -761,7 +793,7 @@ lezione. Se di questi non ce n'è nessuno il programma prova a leggere il caso (
 (i limiti di grandezza) è l'ultimo problema.
 
 **Dall'elenco all'orario**: i dati si scrivono come file di un caso (capitolo 3) e parte una prova come le altre
-(capitoli 10 e 11); in `info.json` c'è `{"scuola": N, "nome": ...}` al posto di seme, classi e ritardi.
+(capitoli 10 e 11); in `info.json` c'è `{"scuola": N, "nome": ...}` al posto di seme e classi.
 
 ## 20. I due metodi insieme: HiGHS e CP-SAT
 
@@ -774,7 +806,10 @@ Dal 27 novembre 2026 (richiesta di Alb) l'orario lo cercano due metodi, nello st
   uno» (il docente in un'ora), «se questo allora quello» (dopo la buca), e la giornata del docente come **tabella**:
   l'elenco delle giornate consentite (con 6 ore: al massimo 5 lezioni; nessuna ora buca fino a 3 lezioni, al massimo una con 4, la pausa con 5), e la sua deve essere una di
   quelle. Le incognite che non possono valere 1 (prima dell'ingresso, dopo l'uscita, nel giorno libero preciso, l'ora
-  buca nelle prime ore) non vengono nemmeno create. Usa fino a quattro processori, lasciandone uno a HiGHS.
+  buca nelle prime ore) non vengono nemmeno create. Quanti processori usa: per una scuola senza preferenze fino a
+  quattro, lasciandone uno a HiGHS (`cpsat.py`: i processori meno uno, al massimo 4); per una scuola con delle
+  preferenze 4 (o tutti, se sono meno: `insieme.py`), perché lì HiGHS dà solo gli orari di partenza e poi si ferma
+  (capitolo 24).
 
 **Perché tutti e due.** Nessuno dei due è meglio dell'altro in tutto, e inciampano su casi diversi. Sui 480 casi
 (semi 0–19, da 3 a 14 classi), con 60 secondi: HiGHS risponde in 476 (misurato su una macchina più veloce del
@@ -819,7 +854,8 @@ solo i casi); dal tasto «Esegui adesso su GitHub» del sito; o a mano dal tasto
 «Actions». Una macchina fa i test delle regole (capitolo 23); quattro macchine installano scipy e ortools e fanno girare ognuna un quarto dei casi; una
 quinta mette insieme i risultati, scrive il riepilogo e pubblica i risultati per il sito nel ramo
 `test-risultati`. I casi e i secondi per caso sono quelli di `prove/casi.json` (in partenza: semi 0–19,
-classi 3–14, senza e con ritardi, cioè 480 casi, 30 secondi l'uno). Lanciando a mano si possono scrivere semi,
+classi 3–14, senza e con ritardi, cioè 480 casi, 30 secondi l'uno; dal 7 dicembre 2026 solo i 240 che erano «con
+ritardi», perché i casi «senza» non ci sono più: altri si aggiungono dalla pagina, per esempio semi 20–39). Lanciando a mano si possono scrivere semi,
 classi e secondi: allora fa quelli, come prova, e non pubblica i risultati.
 
 **Lo script** (`prove/casi.py`). Per ogni caso lancia i due metodi insieme (`orario/insieme.py`) e tiene:
@@ -912,7 +948,8 @@ modello di CP-SAT (`cpsat.py`: «esattamente uno», implicazioni, tabelle). Se u
 (una regola dimenticata, o troppo stretta), le altre due non sarebbero d'accordo con lei. Il test cerca quel
 disaccordo.
 
-**Che cosa fa**, per ognuna di 10 scuole casuali (da 3 a 13 classi, con e senza ritardi; una sì e una no con le ore
+**Che cosa fa**, per ognuna di 10 scuole casuali (da 3 a 13 classi; fino al 7 dicembre 2026 sette erano senza ritardi, da allora
+sono gli stessi semi e classi, con i ritardi; una sì e una no con le ore
 buche come obbligo, cioè con tutte le regole fisse, le altre come preferenza):
 1. fa l'orario: è un orario giusto;
 2. ne fa 5.000 rovinati a caso (due lezioni della stessa classe scambiate; una lezione tolta; un'altra lezione della

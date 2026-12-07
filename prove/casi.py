@@ -3,15 +3,19 @@
 Lo lancia GitHub (.github/workflows/test.yml); si puo' lanciare anche a mano.
 
     python3 prove/casi.py --esce risultati.json
-        fa girare i casi scritti in prove/casi.json ({"tempo": secondi per caso, "casi": [[seme, classi,
-        ritardi 0 | 1], ...]}: e' il file che la pagina «Test» del sito modifica) e scrive i risultati
+        fa girare i casi scritti in prove/casi.json ({"tempo": secondi per caso, "casi": [[seme, classi], ...]}:
+        e' il file che la pagina «Test» del sito modifica) e scrive i risultati
     python3 prove/casi.py --semi 0-19 --classi 3-14 --tempo 60 --esce risultati.json
-        altri casi, scelti a mano: semi x classi x senza e con ritardi
+        altri casi, scelti a mano: semi x classi
     ... --parti 4 --parte 2
         solo un quarto dei casi (il secondo): per dividere il lavoro tra piu' macchine
     python3 prove/casi.py --riepilogo risultati-*.json
         mette insieme i risultati e scrive il riepilogo (in Markdown) su stdout; esce con 1 se c'e' un allarme:
         un orario che non passa la verifica, o i due metodi che si contraddicono
+
+Un caso e' (seme, classi): dal 7 dicembre 2026 (richiesta di Alb) ogni caso ha docenti che entrano tardi, e la scelta
+«con o senza ritardi» non c'e' piu'. Prima un caso era (seme, classi, ritardi 0 | 1): nei risultati vecchi un caso
+«con» (1) e' lo stesso caso di adesso, uno «senza» (0) non c'e' piu' (vedi caso).
 """
 import argparse
 import collections
@@ -34,14 +38,22 @@ def intervallo(testo):
     return range(int(da), int(a or da) + 1)
 
 
+def caso(scritto):
+    """Un caso come (seme, classi), da come e' scritto: [seme, classi], o come prima del 7 dicembre 2026 [seme,
+    classi, ritardi]. Un caso vecchio «senza ritardi» non c'e' piu': None."""
+    if len(scritto) > 2 and not scritto[2]:
+        return None
+    return tuple(scritto[:2])
+
+
 def casi_e_tempo(semi, classi, tempo):
     """I casi da fare e i secondi per caso: quelli chiesti a mano (semi e classi), se no quelli del file dei casi."""
     with open(FILE_DEI_CASI) as f:
         scritti = json.load(f)
     if semi or classi:
-        casi = [(seme, k, r) for seme in intervallo(semi or '0-19') for k in intervallo(classi or '3-14') for r in (0, 1)]
+        casi = [(seme, k) for seme in intervallo(semi or '0-19') for k in intervallo(classi or '3-14')]
     else:
-        casi = sorted(tuple(c) for c in scritti['casi'])
+        casi = sorted({caso(c) for c in scritti['casi']} - {None})
     return casi, float(tempo or scritti['tempo'])
 
 
@@ -51,13 +63,13 @@ def esegui(casi, tempo, parti, parte):
     casi = casi[parte - 1::parti]   # un caso ogni `parti`, partendo dal numero della parte: cosi' ogni parte ha
                                     # casi piccoli e grandi
     righe = []
-    for n, (seme, k, r) in enumerate(casi, 1):
+    for n, (seme, k) in enumerate(casi, 1):
         try:
-            s = scuola.leggi_testo(genera.genera(seme, k, bool(r)))
+            s = scuola.leggi_testo(genera.genera(seme, k))
         except ValueError:
             continue   # (un caso che non si riesce a generare non e' un caso)
         stato = insieme.risolvi(s, tempo)
-        riga = {'caso': [seme, k, r], 'esito': stato['esito'], 'secondi': stato['secondi'],
+        riga = {'caso': [seme, k], 'esito': stato['esito'], 'secondi': stato['secondi'],
                 'risolto_da': stato.get('risolto_da'),
                 'verificato': bool(stato['verifica']['ok']) if 'verifica' in stato else None,
                 'costo': stato.get('costo'), 'giornate': stato.get('giornate'), 'ottimo': stato.get('ottimo'),
@@ -65,8 +77,8 @@ def esegui(casi, tempo, parti, parte):
                                   m.get('partito_da')]
                            for nome, m in stato['metodi'].items()}}
         righe.append(riga)
-        print('%3d/%d  seme %2d, %2d classi, %s ritardi | %-15s | %s' % (
-            n, len(casi), seme, k, 'con' if r else 'senza', riga['esito'],
+        print('%3d/%d  seme %2d, %2d classi | %-15s | %s' % (
+            n, len(casi), seme, k, riga['esito'],
             ' | '.join('%s: %s %.1f s%s' % (NOMI.get(nome, nome), m[0], m[1], '' if m[3] is None else ' costo %d%s%s' % (m[3], '*' if m[4] else '', ' (da HiGHS)' if m[5] else ''))
                        for nome, m in riga['metodi'].items())),
             flush=True)
@@ -76,7 +88,7 @@ def esegui(casi, tempo, parti, parte):
 def riepilogo(righe):
     """Il riepilogo in Markdown, e se c'e' un allarme."""
     righe = sorted(righe, key=lambda r: r['caso'])
-    nome_caso = lambda r: 'seme %d, %d classi, %s ritardi' % (r['caso'][0], r['caso'][1], 'con' if r['caso'][2] else 'senza')
+    nome_caso = lambda r: 'seme %d, %d classi' % tuple(r['caso'][:2])
     esiti = collections.Counter(r['esito'] for r in righe)
     non_validi = [r for r in righe if r['verificato'] is False or any(m[2] is False for m in r['metodi'].values())]
     contrari = [r for r in righe if r['esito'] == 'contraddizione']

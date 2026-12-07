@@ -4,7 +4,7 @@
     python3 prove/prova.py              confronta con prove/attesi.json
     python3 prove/prova.py --aggiorna   riscrive prove/attesi.json (dopo una modifica voluta)
 
-Per ogni caso (seme, classi, ritardi) guarda tre cose:
+Per ogni caso (seme, classi) guarda tre cose:
 - l'impronta del caso generato: se cambia, e' cambiato il generatore (e con lui tutti i casi);
 - l'esito: «trovato» o «impossibile», dato dai due metodi insieme (orario/insieme.py: basta che uno risponda). Per
   lo stesso caso e' sempre lo stesso: se cambia, e' cambiato un metodo.
@@ -25,10 +25,12 @@ from orario import genera, insieme, scuola   # noqa: E402 (dopo aver detto dove 
 ATTESI = os.path.join(RADICE, 'prove', 'attesi.json')
 TEMPO = 10    # i secondi che ogni caso ha (un caso che non arriva a rispettare tutte le preferenze li usa tutti,
               # per migliorare l'orario: qui interessano il caso generato, l'esito e la verifica, non il costo)
-# i casi: una griglia piccola (semi, classi, con e senza ritardi) e alcuni casi scelti: i due piu' grandi, due che la
-# ricerca di prima non risolveva, e uno impossibile che la ricerca di prima non riusciva a dimostrare
-CASI = [(seme, classi, ritardi) for seme in range(6) for classi in (3, 5, 8, 12) for ritardi in (0, 1)] + \
-       [(10, 3, 1), (37, 3, 1), (4, 7, 1), (1, 14, 1), (2, 20, 0), (3, 30, 1)]
+# i casi: una griglia piccola (semi e classi) e alcuni casi scelti: i due piu' grandi, due che la ricerca di prima
+# non risolveva (l'altro, seme 10 con 3 classi, e' nella griglia), e uno impossibile che la ricerca di prima non
+# riusciva a dimostrare. (Fino al 7 dicembre 2026 la griglia aveva 6 semi, con e senza ritardi, e i casi erano 54:
+# da allora i ritardi ci sono sempre, i semi sono 12 e i casi 53)
+CASI = [(seme, classi) for seme in range(12) for classi in (3, 5, 8, 12)] + \
+       [(37, 3), (4, 7), (1, 14), (2, 20), (3, 30)]
 
 
 CERTI = {}   # per ogni metodo: in quanti casi ha dato una risposta certa (None: non e' installato)
@@ -37,12 +39,12 @@ CERTI = {}   # per ogni metodo: in quanti casi ha dato una risposta certa (None:
 def esegui():
     """Per ogni caso: lo genera, lo legge, ne cerca l'orario e lo verifica. Ritorna {nome del caso: risultato}."""
     trovati = {}
-    for seme, classi, ritardi in CASI:
-        testo = genera.genera(seme, classi, ritardi)             # 1. il caso
+    for seme, classi in CASI:
+        testo = genera.genera(seme, classi)             # 1. il caso
         s = scuola.leggi_testo(testo)                            # 2. la scuola
         stato = insieme.risolvi(s, TEMPO)                        # 3. i due metodi insieme (e la verifica)
         # il nome del caso e' la chiave in attesi.json
-        nome = 'seme %d, %d classi, %s ritardi' % (seme, classi, 'con' if ritardi else 'senza')
+        nome = 'seme %d, %d classi' % (seme, classi)
         trovati[nome] = {'caso': hashlib.sha256(testo.encode()).hexdigest()[:12], 'esito': stato['esito']}
         if 'verifica' in stato:
             trovati[nome]['verificato'] = bool(stato['verifica']['ok'])

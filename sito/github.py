@@ -91,7 +91,8 @@ def _file_dei_casi():
 
 
 def casi():
-    """I casi dei test: {"tempo": i secondi per caso, "casi": [[seme, classi, ritardi 0 | 1], ...]}."""
+    """I casi dei test: {"tempo": i secondi per caso, "casi": [[seme, classi], ...]} (fino al 7 dicembre 2026
+    [seme, classi, ritardi 0 | 1]: vedi test.py)."""
     return _ricordato('casi', _file_dei_casi)[0]
 
 

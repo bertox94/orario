@@ -1,270 +1,265 @@
 {
- "seme 0, 3 classi, senza ritardi": {
-  "caso": "e5d3134fa1dd",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 0, 3 classi, con ritardi": {
+ "seme 0, 3 classi": {
   "caso": "92f695ac9206",
   "esito": "trovato",
   "verificato": true
  },
- "seme 0, 5 classi, senza ritardi": {
-  "caso": "0d5d9f41dc89",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 0, 5 classi, con ritardi": {
+ "seme 0, 5 classi": {
   "caso": "1e0f63b15a27",
   "esito": "trovato",
   "verificato": true
  },
- "seme 0, 8 classi, senza ritardi": {
-  "caso": "51c7649b1114",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 0, 8 classi, con ritardi": {
+ "seme 0, 8 classi": {
   "caso": "6c93a8a1c538",
   "esito": "trovato",
   "verificato": true
  },
- "seme 0, 12 classi, senza ritardi": {
-  "caso": "d6e8f3391023",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 0, 12 classi, con ritardi": {
+ "seme 0, 12 classi": {
   "caso": "7aeb3b5cf051",
   "esito": "trovato",
   "verificato": true
  },
- "seme 1, 3 classi, senza ritardi": {
-  "caso": "8b1a8c085f15",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 1, 3 classi, con ritardi": {
+ "seme 1, 3 classi": {
   "caso": "28743abd5557",
   "esito": "trovato",
   "verificato": true
  },
- "seme 1, 5 classi, senza ritardi": {
-  "caso": "4429f4b9b9d5",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 1, 5 classi, con ritardi": {
+ "seme 1, 5 classi": {
   "caso": "13385317b7a3",
   "esito": "trovato",
   "verificato": true
  },
- "seme 1, 8 classi, senza ritardi": {
-  "caso": "c0f4cc22af3d",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 1, 8 classi, con ritardi": {
+ "seme 1, 8 classi": {
   "caso": "f1b28062dafe",
   "esito": "trovato",
   "verificato": true
  },
- "seme 1, 12 classi, senza ritardi": {
-  "caso": "43a7f7d8dbbe",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 1, 12 classi, con ritardi": {
+ "seme 1, 12 classi": {
   "caso": "a875faf8cacc",
   "esito": "trovato",
   "verificato": true
  },
- "seme 2, 3 classi, senza ritardi": {
-  "caso": "b570ff9b4d72",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 2, 3 classi, con ritardi": {
+ "seme 2, 3 classi": {
   "caso": "0b609af24902",
   "esito": "trovato",
   "verificato": true
  },
- "seme 2, 5 classi, senza ritardi": {
-  "caso": "01b0f6b5cb5f",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 2, 5 classi, con ritardi": {
+ "seme 2, 5 classi": {
   "caso": "3d14295e9c00",
   "esito": "trovato",
   "verificato": true
  },
- "seme 2, 8 classi, senza ritardi": {
-  "caso": "bede09365d98",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 2, 8 classi, con ritardi": {
+ "seme 2, 8 classi": {
   "caso": "709682d9851e",
   "esito": "trovato",
   "verificato": true
  },
- "seme 2, 12 classi, senza ritardi": {
-  "caso": "eaeee98457a4",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 2, 12 classi, con ritardi": {
+ "seme 2, 12 classi": {
   "caso": "66a32cbde954",
   "esito": "trovato",
   "verificato": true
  },
- "seme 3, 3 classi, senza ritardi": {
-  "caso": "5a4d3d902506",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 3, 3 classi, con ritardi": {
+ "seme 3, 3 classi": {
   "caso": "5e4fc7e0377c",
   "esito": "trovato",
   "verificato": true
  },
- "seme 3, 5 classi, senza ritardi": {
-  "caso": "f24da505bf18",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 3, 5 classi, con ritardi": {
+ "seme 3, 5 classi": {
   "caso": "9d522704e629",
   "esito": "trovato",
   "verificato": true
  },
- "seme 3, 8 classi, senza ritardi": {
-  "caso": "a9a6a1628e1e",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 3, 8 classi, con ritardi": {
+ "seme 3, 8 classi": {
   "caso": "7f9a023866ed",
   "esito": "trovato",
   "verificato": true
  },
- "seme 3, 12 classi, senza ritardi": {
-  "caso": "be1e0fffcfc8",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 3, 12 classi, con ritardi": {
+ "seme 3, 12 classi": {
   "caso": "a8f164a1f874",
   "esito": "trovato",
   "verificato": true
  },
- "seme 4, 3 classi, senza ritardi": {
-  "caso": "b05d47e8d45a",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 4, 3 classi, con ritardi": {
+ "seme 4, 3 classi": {
   "caso": "286b678b625c",
   "esito": "trovato",
   "verificato": true
  },
- "seme 4, 5 classi, senza ritardi": {
-  "caso": "04ea0b6204ae",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 4, 5 classi, con ritardi": {
+ "seme 4, 5 classi": {
   "caso": "b537c933db4a",
   "esito": "trovato",
   "verificato": true
  },
- "seme 4, 8 classi, senza ritardi": {
-  "caso": "70748941b988",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 4, 8 classi, con ritardi": {
+ "seme 4, 8 classi": {
   "caso": "f74f897a4cd7",
   "esito": "trovato",
   "verificato": true
  },
- "seme 4, 12 classi, senza ritardi": {
-  "caso": "8d5e17a56cdb",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 4, 12 classi, con ritardi": {
+ "seme 4, 12 classi": {
   "caso": "d46c5be76b46",
   "esito": "trovato",
   "verificato": true
  },
- "seme 5, 3 classi, senza ritardi": {
-  "caso": "f41ba73ecd2e",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 5, 3 classi, con ritardi": {
+ "seme 5, 3 classi": {
   "caso": "1746205c8118",
   "esito": "trovato",
   "verificato": true
  },
- "seme 5, 5 classi, senza ritardi": {
-  "caso": "03dadd32933c",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 5, 5 classi, con ritardi": {
+ "seme 5, 5 classi": {
   "caso": "9ef371053410",
   "esito": "trovato",
   "verificato": true
  },
- "seme 5, 8 classi, senza ritardi": {
-  "caso": "7c2d1ceae682",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 5, 8 classi, con ritardi": {
+ "seme 5, 8 classi": {
   "caso": "03f95199a8a0",
   "esito": "trovato",
   "verificato": true
  },
- "seme 5, 12 classi, senza ritardi": {
-  "caso": "ed85279343d9",
-  "esito": "trovato",
-  "verificato": true
- },
- "seme 5, 12 classi, con ritardi": {
+ "seme 5, 12 classi": {
   "caso": "97d728a95a40",
   "esito": "trovato",
   "verificato": true
  },
- "seme 10, 3 classi, con ritardi": {
+ "seme 6, 3 classi": {
+  "caso": "686140ed3ce3",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 6, 5 classi": {
+  "caso": "1f7c9ce1f5ef",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 6, 8 classi": {
+  "caso": "949cd5d63d4d",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 6, 12 classi": {
+  "caso": "24f6483826da",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 7, 3 classi": {
+  "caso": "17ffa413420a",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 7, 5 classi": {
+  "caso": "ae080af3b3b9",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 7, 8 classi": {
+  "caso": "f983055dafc6",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 7, 12 classi": {
+  "caso": "5926e1ec690f",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 8, 3 classi": {
+  "caso": "d79461054f05",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 8, 5 classi": {
+  "caso": "ea5c9e46b891",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 8, 8 classi": {
+  "caso": "7f60764f2627",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 8, 12 classi": {
+  "caso": "3cc51cbe49c4",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 9, 3 classi": {
+  "caso": "6588b37ba3aa",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 9, 5 classi": {
+  "caso": "45cd2f79ac1d",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 9, 8 classi": {
+  "caso": "a73670058932",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 9, 12 classi": {
+  "caso": "7a17b506edc6",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 10, 3 classi": {
   "caso": "0279a3041034",
   "esito": "trovato",
   "verificato": true
  },
- "seme 37, 3 classi, con ritardi": {
+ "seme 10, 5 classi": {
+  "caso": "5914b2413c8a",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 10, 8 classi": {
+  "caso": "330d22f57ae2",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 10, 12 classi": {
+  "caso": "33e1a9152846",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 11, 3 classi": {
+  "caso": "469be47f9ab4",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 11, 5 classi": {
+  "caso": "1c3204582908",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 11, 8 classi": {
+  "caso": "7731d789ef8f",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 11, 12 classi": {
+  "caso": "b90e7a4acbde",
+  "esito": "trovato",
+  "verificato": true
+ },
+ "seme 37, 3 classi": {
   "caso": "0d12b35ccaa1",
   "esito": "trovato",
   "verificato": true
  },
- "seme 4, 7 classi, con ritardi": {
+ "seme 4, 7 classi": {
   "caso": "49cd9e9c0036",
   "esito": "trovato",
   "verificato": true
  },
- "seme 1, 14 classi, con ritardi": {
+ "seme 1, 14 classi": {
   "caso": "1af786cdc7d4",
   "esito": "trovato",
   "verificato": true
  },
- "seme 2, 20 classi, senza ritardi": {
-  "caso": "95bd0e220b18",
+ "seme 2, 20 classi": {
+  "caso": "74a857e53bc4",
   "esito": "trovato",
   "verificato": true
  },
- "seme 3, 30 classi, con ritardi": {
+ "seme 3, 30 classi": {
   "caso": "8ee04f57c803",
   "esito": "trovato",
   "verificato": true

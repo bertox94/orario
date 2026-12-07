@@ -1,7 +1,7 @@
 """I comandi del programma dell'orario:
 
-    python3 -m orario genera SEME CLASSI RITARDI
-        scrive su stdout un caso casuale (genera.py); RITARDI: 1 con i docenti che entrano tardi, 0 senza
+    python3 -m orario genera SEME CLASSI
+        scrive su stdout un caso casuale (genera.py), con alcuni docenti che entrano tardi
     python3 -m orario risolvi CASO [--stato FILE] [--tempo SECONDI]
         cerca un orario per il caso, con i due metodi insieme (insieme.py), e ne scrive lo stato, in JSON: su stdout alla fine, oppure in FILE
         (subito «in corso», poi il risultato; scritto a parte e poi rinominato: chi legge trova sempre un JSON intero)
@@ -87,7 +87,6 @@ def main(argomenti=None):
     g = comandi.add_parser('genera', help='scrive un caso casuale')
     g.add_argument('seme', type=int)
     g.add_argument('classi', type=int)
-    g.add_argument('ritardi', type=int, help='1: con i docenti che entrano tardi; 0: senza')
     r = comandi.add_parser('risolvi', help='cerca un orario per un caso')
     r.add_argument('caso')
     r.add_argument('--stato', help='il file dove scrivere lo stato (senza: su stdout, alla fine)')
@@ -97,7 +96,7 @@ def main(argomenti=None):
     a = ap.parse_args(argomenti)
     try:
         if a.comando == 'genera':
-            sys.stdout.write(genera.genera(a.seme, a.classi, bool(a.ritardi)))
+            sys.stdout.write(genera.genera(a.seme, a.classi))
         elif a.comando == 'risolvi':
             _risolvi(a.caso, a.stato, a.tempo)
         else:

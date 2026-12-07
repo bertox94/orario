@@ -4,7 +4,7 @@
 <h1>Test</h1>
 <p class="nota">Due controlli sul programma, che GitHub esegue sulle sue macchine una volta alla settimana (la notte tra
   domenica e lunedì), a ogni modifica del programma, e quando lo si chiede da qui. Non li esegue questo computer.
-  I test sono di due tipi: scuole generate a caso (seme, classi, con o senza ritardi) di cui si rifà l'orario, per
+  I test sono di due tipi: scuole generate a caso (seme e classi; alcuni docenti entrano tardi) di cui si rifà l'orario, per
   vedere se i risultati cambiano quando cambia il programma; e le regole, provate con orari giusti e orari sbagliati
   apposta (i due metodi devono accettare i primi e rifiutare i secondi, come fa la verifica).</p>
 <p class="nota">Le regole: valgono tutte le regole fisse, e quelle che una scuola può allentare (l'ora di entrata e di uscita dei docenti, le
@@ -42,7 +42,6 @@
   <label>a <input type="number" name="semi_a" min="0" value="9"></label>
   <label>Classi da <input type="number" name="classi_da" min="1" max="{{ max_classi }}" value="3"></label>
   <label>a <input type="number" name="classi_a" min="1" max="{{ max_classi }}" value="14"></label>
-  <label>Ritardi <select name="ritardi"><option value="tutti">senza e con</option><option value="senza">senza</option><option value="con">con</option></select></label>
   <button class="secondario" {{ 'disabled' if not n.puo_scrivere }}>Aggiungi i casi</button>
 </form>
 <form method="post" action="{{ url_for('togli_test') }}" id="togli" class="rigo">
@@ -51,7 +50,7 @@
   <span class="nota" id="conto"></span>
 </form>
 <div class="scorre"><table class="dati" id="casi">
-  <thead><tr><th><input type="checkbox" id="tutti" aria-label="Scegli tutti i casi"></th><th class="num">Seme</th><th class="num">Classi</th><th>Ritardi</th>
+  <thead><tr><th><input type="checkbox" id="tutti" aria-label="Scegli tutti i casi"></th><th class="num">Seme</th><th class="num">Classi</th>
     <th>Esito</th><th class="num">Primo orario</th><th>HiGHS</th><th>CP-SAT</th><th>Rispetto alla volta prima</th></tr></thead>
   <tbody></tbody>
 </table></div>
@@ -63,7 +62,7 @@
 // Di ogni metodo la riga ha [esito, secondi, verificato, costo, ottimo, partito_da].
 const n = {{ n|tojson }};
 const REPO = 'https://github.com/{{ repo }}';
-const chiave = c => `${c.seme}-${c.classi}-${c.ritardi}`;
+const chiave = c => `${c.seme}-${c.classi}`;
 const scelti = new Set();   // i casi scelti con le caselle (le loro chiavi)
 
 // il costo di un orario: le giornate di docente fuori dalla preferenza sulle ore buche, e una stellina se e'
@@ -106,19 +105,19 @@ function mostraCambiamenti() {
   const cambiati = n.casi.map(c => [c, rispetto(c)]).filter(([, [parola]]) => parola && parola !== 'uguale');
   if (!cambiati.length && !regole.length) return void (box.innerHTML = `<p class="nota">Nessuno: ogni test ha lo stesso risultato della volta prima (${quando(n.prima.quando)}).</p>`);
   box.innerHTML = `<p class="nota">Rispetto alla volta prima (${quando(n.prima.quando)}${n.prima.tempo !== n.ultima.tempo ? `, che aveva ${n.prima.tempo} secondi per caso` : ''}):</p>` +
-    '<div class="scorre"><table class="dati"><thead><tr><th class="num">Seme</th><th class="num">Classi</th><th>Ritardi</th><th>Prima</th><th>Adesso</th></tr></thead><tbody>' +
-    regole.map(r => `<tr><td colspan="3">${esc(r.nome)}</td><td>${etichetta(r.prima)}</td><td class="${r.esito === 'superato' ? 'si' : 'no'}">${etichetta(r.esito)}</td></tr>`).join('') +
-    cambiati.map(([c, [, colore]]) => `<tr><td class="num">${c.seme}</td><td class="num">${c.classi}</td><td>${c.ritardi ? 'con' : 'senza'}</td>` +
+    '<div class="scorre"><table class="dati"><thead><tr><th class="num">Seme</th><th class="num">Classi</th><th>Prima</th><th>Adesso</th></tr></thead><tbody>' +
+    regole.map(r => `<tr><td colspan="2">${esc(r.nome)}</td><td>${etichetta(r.prima)}</td><td class="${r.esito === 'superato' ? 'si' : 'no'}">${etichetta(r.esito)}</td></tr>`).join('') +
+    cambiati.map(([c, [, colore]]) => `<tr><td class="num">${c.seme}</td><td class="num">${c.classi}</td>` +
       `<td>${etichetta(c.prima.esito)}${costo(c.prima.costo, c.prima.ottimo)}</td>` +
       `<td class="${colore}">${etichetta(c.ultimo.esito)}${costo(c.ultimo.costo, c.ultimo.ottimo)}${c.ultimo.verificato === false ? '<span class="male">non valido</span>' : ''}</td></tr>`).join('') +
     '</tbody></table></div>';
 }
 
-// un test delle regole, come riga della tabella: il nome al posto di seme, classi e ritardi; per ogni metodo in
+// un test delle regole, come riga della tabella: il nome al posto di seme e classi; per ogni metodo in
 // quanti orari e' d'accordo con la verifica
 function rigaRegola(r) {
   const m = nome => r.metodi[nome] === undefined ? '<td class="nota">non installato</td>' : `<td>${numero(r.metodi[nome])} orari su ${numero(r.orari)}</td>`;
-  return `<tr><td></td><td colspan="3">${esc(r.nome)}</td><td>${etichetta(r.esito)}</td><td></td>${m('highs')}${m('cpsat')}` +
+  return `<tr><td></td><td colspan="2">${esc(r.nome)}</td><td>${etichetta(r.esito)}</td><td></td>${m('highs')}${m('cpsat')}` +
     `<td class="${!r.prima || r.prima === r.esito ? '' : r.esito === 'superato' ? 'si' : 'no'}">${!r.prima ? '' : r.prima === r.esito ? 'uguale' : 'prima: ' + esc(r.prima)}</td></tr>`;
 }
 
@@ -127,7 +126,7 @@ function mostraCasi() {
   document.querySelector('#casi tbody').innerHTML = n.regole.map(rigaRegola).join('') + n.casi.map(c => {
     const r = c.ultimo, [parola, colore] = rispetto(c);
     return `<tr><td><input type="checkbox" class="scegli" value="${chiave(c)}" ${scelti.has(chiave(c)) ? 'checked' : ''} ${n.puo_scrivere ? '' : 'disabled'} aria-label="Scegli il caso"></td>` +
-      `<td class="num">${c.seme}</td><td class="num">${c.classi}</td><td>${c.ritardi ? 'con' : 'senza'}</td>` +
+      `<td class="num">${c.seme}</td><td class="num">${c.classi}</td>` +
       (!r ? '<td colspan="5" class="nota">non ancora eseguito</td>'
         : `<td>${etichetta(r.esito)}${r.verificato === false ? '<span class="male">non valido</span>' : ''}${costo(r.costo, r.ottimo)}</td>` +
           `<td class="num">${secondi(r.secondi)}</td>${metodo(r, 'highs')}${metodo(r, 'cpsat')}<td class="${colore}">${esc(parola)}</td>`) + '</tr>';

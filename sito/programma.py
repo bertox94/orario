@@ -11,13 +11,13 @@ from orario import genera as _genera
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # la cartella dove sta orario/
 
 
-def genera(seme, classi, ritardi):
-    """Il testo del caso casuale (seme, classi, con o senza ritardi). ValueError, con il messaggio da mostrare, se i
+def genera(seme, classi):
+    """Il testo del caso casuale (seme, classi). ValueError, con il messaggio da mostrare, se i
     numeri non vanno o il caso non si riesce a generare."""
-    return _genera.genera(seme, classi, ritardi)
+    return _genera.genera(seme, classi)
 
 
-def genera_possibile(seme, classi, ritardi, tentativi=40, tempo=60):
+def genera_possibile(seme, classi, tentativi=40, tempo=60):
     """Una scuola a caso che non sia impossibile: prova il seme chiesto e, se e' dimostrato che la sua scuola non ha
     un orario, i semi dopo, uno alla volta. Una scuola di cui in 15 secondi non si riesce a sapere se un orario
     esiste va bene: impossibile non e'. Ritorna (il testo del caso, il seme usato). ValueError se i numeri non
@@ -26,7 +26,7 @@ def genera_possibile(seme, classi, ritardi, tentativi=40, tempo=60):
     fine = time.time() + tempo
     for s in range(seme, seme + tentativi):
         try:
-            testo = _genera.genera(s, classi, ritardi)
+            testo = _genera.genera(s, classi)
         except ValueError:
             if s == seme:
                 raise        # (numeri che non vanno: lo dice il generatore)
@@ -36,7 +36,7 @@ def genera_possibile(seme, classi, ritardi, tentativi=40, tempo=60):
         if time.time() > fine:
             break
     raise ValueError('Dal seme %d al seme %d nessuna scuola con %d classi ha un orario possibile: prova un altro '
-                     'seme, o senza ritardi.' % (seme, s, classi))
+                     'seme, o meno classi.' % (seme, s, classi))
 
 
 def scrivi_caso(testo, file):

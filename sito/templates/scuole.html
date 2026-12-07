@@ -16,12 +16,10 @@
     </select></label>
   <label class="casuale" hidden>Seme <input type="number" name="seme" min="0" value="0"></label>
   <label class="casuale" hidden>Classi <input type="number" name="classi" min="1" max="{{ max_classi }}" value="8"></label>
-  <label class="casuale" hidden>Ritardi
-    <select name="ritardi"><option value="senza">senza</option><option value="con">con</option></select></label>
   <button>Crea la scuola</button>
 </form>
-<p class="nota casuale" hidden>Il seme decide la scuola: stesso seme, stesse classi e stessa scelta sui ritardi danno sempre gli
-  stessi dati. Con i ritardi alcuni docenti entrano dopo la prima ora. Una scuola a caso non deve essere impossibile:
+<p class="nota casuale" hidden>Il seme decide la scuola: stesso seme e stesse classi danno sempre gli
+  stessi dati. Alcuni docenti entrano dopo la prima ora. Una scuola a caso non deve essere impossibile:
   se quella del seme scritto lo è, si usa il primo seme dopo che non lo è (e lo si dice).</p>
 
 <h2>Le scuole</h2>
@@ -58,7 +56,7 @@
 {% endblock %}
 {% block script %}
 <script>
-// seme, classi e ritardi si vedono solo se si parte da un caso casuale
+// seme e classi si vedono solo se si parte da un caso casuale
 const partenza = document.getElementById('partenza');
 const mostraCasuale = () => { for (const l of document.querySelectorAll('.casuale')) l.hidden = partenza.value !== 'casuale'; };
 partenza.addEventListener('change', mostraCasuale);

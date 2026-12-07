@@ -143,11 +143,11 @@ def crea_app():
             if f.get('partenza') == 'casuale':
                 # una scuola a caso non deve essere impossibile: se quella del seme chiesto lo e', si passa ai semi
                 # dopo (programma.genera_possibile)
-                seme, classi, ritardi = int(f.get('seme') or 0), int(f.get('classi') or 0), f.get('ritardi') == 'con'
-                testo, usato = programma.genera_possibile(seme, classi, ritardi)
+                seme, classi = int(f.get('seme') or 0), int(f.get('classi') or 0)
+                testo, usato = programma.genera_possibile(seme, classi)
                 dati = scuole.da_testo(testo)
                 if not nome.strip():   # (senza un nome prende quello del suo caso)
-                    nome = 'Seme %d, %d classi, %s ritardi' % (usato, classi, 'con' if ritardi else 'senza')
+                    nome = 'Seme %d, %d classi' % (usato, classi)
                 if usato != seme:
                     flash('Con il seme %d non c\'è una scuola con un orario possibile%s: ho usato il seme %d.' % (
                         seme, '' if usato == seme + 1 else ', e nemmeno con i semi fino al %d' % (usato - 1), usato))
@@ -241,18 +241,15 @@ def crea_app():
 
     @app.route('/test/aggiungi', methods=['POST'])
     def aggiungi_test():
-        """Aggiunge i casi con i semi e le classi negli intervalli scelti, senza ritardi, con, o tutti e due."""
+        """Aggiunge i casi con i semi e le classi negli intervalli scelti."""
         def aggiungi():
             f = request.form
             semi_da, semi_a, classi_da, classi_a = (int(f.get(k) or 0)
                                                     for k in ('semi_da', 'semi_a', 'classi_da', 'classi_a'))
-            # senza, con, o tutti e due (ogni caso due volte)
-            ritardi = {'senza': (0,), 'con': (1,)}.get(f.get('ritardi'), (0, 1))
             if not (0 <= semi_da <= semi_a and 1 <= classi_da <= classi_a <= MAX_CLASSI):
                 raise ValueError('Semi da 0 in su e classi da 1 a %d, il primo numero non più grande del secondo.'
                                  % MAX_CLASSI)
-            nuovi = [(s, c, r) for s in range(semi_da, semi_a + 1) for c in range(classi_da, classi_a + 1)
-                     for r in ritardi]
+            nuovi = [(s, c) for s in range(semi_da, semi_a + 1) for c in range(classi_da, classi_a + 1)]
             if len(nuovi) > MAX_CASI_PER_VOLTA:
                 raise ValueError('Sono %s casi: al massimo %s per volta.'
                                  % (numero(len(nuovi)), numero(MAX_CASI_PER_VOLTA)))
@@ -263,7 +260,7 @@ def crea_app():
 
     @app.route('/test/togli', methods=['POST'])
     def togli_test():
-        """Toglie i casi scelti: arrivano in `casi` come «seme-classi-ritardi», separati da virgole."""
+        """Toglie i casi scelti: arrivano in `casi` come «seme-classi», separati da virgole."""
         def togli():
             scelti = [tuple(int(x) for x in c.split('-')) for c in (request.form.get('casi') or '').split(',') if c]
             test.togli(scelti)

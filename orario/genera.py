@@ -1,17 +1,19 @@
-"""Casi casuali, riproducibili: lo stesso seme, lo stesso numero di classi e la stessa scelta sui ritardi danno sempre
-lo stesso caso. (Sono gli stessi casi del generatore in C che c'era prima: controllato caso per caso.)
+"""Casi casuali, riproducibili: lo stesso seme e lo stesso numero di classi danno sempre lo stesso caso. (Sono gli stessi casi del generatore in C che c'era prima: controllato caso per caso.)
 
 Sei giorni di sei ore, le prime cinque con lezione. Ogni classe ha da 30 a 36 ore, divise in lezioni da 1 a 6 ore;
 una parte delle lezioni ha anche un codocente, per alcune delle sue ore. I docenti sono tanti da avere in media tra
-10 e 20 ore l'uno, e ogni lezione va al meno carico fra tre presi a caso. Con i ritardi alcuni docenti entrano alla
-seconda o alla terza ora (fino al 30 novembre 2026 anche alla quarta: cambiato su richiesta di Alb): un caso con i ritardi puo' non avere nessun orario.
+10 e 20 ore l'uno, e ogni lezione va al meno carico fra tre presi a caso. Alcuni docenti entrano alla seconda o alla
+terza ora (i «ritardi»; fino al 30 novembre 2026 anche alla quarta: cambiato su richiesta di Alb): un caso puo' non
+avere nessun orario.
+Fino al 7 dicembre 2026 i ritardi erano una scelta (con o senza); da allora, su richiesta di Alb, ci sono sempre: i
+casi sono quelli che prima erano «con ritardi», carattere per carattere (anche la riga di commento in cima).
 
 Le materie e le aule (dal 26 novembre 2026, richiesta di Alb) si aggiungono SOPRA al caso, con numeri casuali a parte:
 classi, docenti, lezioni e ritardi di ogni seme sono quelli di prima. Ogni docente ha una cattedra, di una o due
 materie; ogni lezione prende una delle materie del suo docente. Ogni classe ha la sua aula normale; laboratori e
 palestre sono tanti da essere occupati, in media, per ORE_AULA_SPECIALE ore la settimana: possono non bastare.
 Allo stesso modo, con altri numeri casuali a parte, i giorni liberi (ogni docente ne ha uno) e le uscite prima della
-fine (solo nei casi con i ritardi): vedi _giorni_liberi_e_uscite. Chi entra tardi e con un giorno in meno non avrebbe
+fine: vedi _giorni_liberi_e_uscite. Chi entra tardi e con un giorno in meno non avrebbe
 posto per le sue ore viene fatto entrare prima.
 
 ATTENZIONE: i test rigenerano i casi dai semi. Cambiare qualunque cosa qui (anche solo l'ordine in cui si chiedono i
@@ -39,7 +41,7 @@ TIPO_AULA = {'Scienze': 'laboratorio', 'Chimica': 'laboratorio', 'Informatica': 
 NOME_AULA = {'normale': 'A%02d', 'laboratorio': 'Lab %d', 'palestra': 'Palestra %d'}
 ORE_AULA_SPECIALE = 24                     # un laboratorio o una palestra ogni tante ore di lezione che li chiedono
 # giorni liberi e uscite: su cento docenti quanti hanno un giorno libero preciso (gli altri ne hanno uno qualunque), e
-# (nei casi con i ritardi, tra chi entra alla prima ora) quanti escono prima della fine
+# (tra chi entra alla prima ora) quanti escono prima della fine
 CON_GIORNO_PRECISO, CON_USCITA = 25, 30
 MARGINE = 6                                # le ore che devono avanzare, oltre alle sue, a un docente che esce prima
 
@@ -188,7 +190,7 @@ def _materie_e_aule(seme, caso, classi):
     return della_lezione, sorted(set(della_lezione)), aule
 
 
-def _giorni_liberi_e_uscite(seme, caso, ingresso, con_ritardi):
+def _giorni_liberi_e_uscite(seme, caso, ingresso):
     """Il giorno libero e l'ora di uscita di ogni docente, per un caso gia' fatto. Usa una serie di numeri casuali sua.
     Ogni docente ha un giorno libero: quindi le sue ore devono stare in un giorno di meno, e chi entra tardi e non ci
     starebbe viene fatto entrare prima (l'ingresso si cambia qui, sul posto). Ritorna (i giorni liberi, le uscite)."""
@@ -203,9 +205,8 @@ def _giorni_liberi_e_uscite(seme, caso, ingresso, con_ritardi):
             ingresso[d] -= 1
         # il giorno libero: uno su quattro ne ha uno preciso, gli altri uno qualunque
         liberi.append(giorno if sorte <= CON_GIORNO_PRECISO else QUALUNQUE)
-        # l'uscita: solo con i ritardi, solo per chi entra alla prima ora; ritardata finche' le sue ore, con il
-        # margine, ci stanno
-        if not (con_ritardi and ingresso[d] == 0 and sorte_uscita <= CON_USCITA):
+        # l'uscita: solo per chi entra alla prima ora; ritardata finche' le sue ore, con il margine, ci stanno
+        if not (ingresso[d] == 0 and sorte_uscita <= CON_USCITA):
             uscita = ORE
         while uscita < ORE and caso.carico[d] + MARGINE > min(uscita, LEZIONI_AL_GIORNO) * (GIORNI - 1):
             uscita += 1
@@ -213,7 +214,7 @@ def _giorni_liberi_e_uscite(seme, caso, ingresso, con_ritardi):
     return liberi, uscite
 
 
-def genera(seme, classi, con_ritardi):
+def genera(seme, classi):
     """Il testo di un caso casuale, nel formato che scuola.leggi legge. ValueError se non si riesce a generarlo: si
     tenta finche' un tentativo riesce (ogni tentativo continua con i numeri casuali dove il precedente si e'
     fermato)."""
@@ -227,13 +228,15 @@ def genera(seme, classi, con_ritardi):
     c = _Caso(seme)
     if not any(c.tenta(classi) for _ in range(TENTATIVI)):
         raise ValueError('Con questo seme e queste classi il caso non si riesce a generare.')
-    ingresso = c.ritardi() if con_ritardi else [0] * c.docenti
-    righe = ['# seme %d, %d classi, %s ritardi' % (seme, classi, 'con' if con_ritardi else 'senza'),
+    ingresso = c.ritardi()
+    # (la riga di commento dice ancora «con ritardi», come quando i ritardi erano una scelta: cosi' il testo dei casi,
+    # e la sua impronta in prove/attesi.json, non cambia)
+    righe = ['# seme %d, %d classi, con ritardi' % (seme, classi),
              'giorni\t' + '\t'.join(NOMI_GIORNI), 'ore\t08\t09\t10\t11\t12\t13', 'obbligatorie\t%d' % OBBLIGATORIE]
     materia_di, materie, aule = _materie_e_aule(seme, c, classi)
     righe += ['materia\t%s\t%s' % (m, TIPO_AULA.get(m, 'normale')) for m in materie]
     righe += ['aula\t%s\t%s' % (nome, tipo) for nome, tipo in aule]
-    liberi, uscite = _giorni_liberi_e_uscite(seme, c, ingresso, con_ritardi)
+    liberi, uscite = _giorni_liberi_e_uscite(seme, c, ingresso)
     nome_del_giorno = {QUALUNQUE: 'qualunque', **dict(enumerate(NOMI_GIORNI))}
     righe += ['docente\t%s\t%d\t%d\t%s' % (_nome(d), ingresso[d], uscite[d], nome_del_giorno[liberi[d]])
               for d in range(c.docenti)]

@@ -31,13 +31,13 @@ tutto in Python», e la ricerca in C «toglila da main»). Vedi `LEGGIMI.md` e, 
 - **Attenzione: il sito fa commit in `main`** (con il token di GitHub che sta sul Raspberry) ogni volta che Alb
   cambia i casi o il tempo dei test dalla pagina: tocca solo `prove/casi.json`. Prima di un commit:
   `git pull --rebase origin main`. Quel file non si riscrive da qui senza chiederlo.
-- `prove/prova.py`: la prova automatica (caso generato, esito e verifica su 54 casi).
+- `prove/prova.py`: la prova automatica (caso generato, esito e verifica su 53 casi).
 - `prove/regole.py` (29 novembre 2026, richiesta di Alb): i test delle regole. Orari giusti e rovinati, giudicati
   dalla verifica, dai conti di HiGHS e dal modello di CP-SAT, che devono essere d'accordo (`DESCRIZIONE.md`,
   capitolo 23). Dopo una modifica a una regola va rifatto: `python3 prove/regole.py` (qui solo con HiGHS).
 - I test su GitHub partono una volta alla settimana, a ogni push in `main` che tocca `orario/`, e a richiesta (dal
   sito o con `gh`): non più ogni notte.
-- `prove/casi.py` e `.github/workflows/test.yml`: i 480 casi che GitHub fa girare con i due metodi sulle
+- `prove/casi.py` e `.github/workflows/test.yml`: i casi che GitHub fa girare (240: semi 0–19 × classi 3–14) con i due metodi sulle
   sue macchine (gratis: il repository è pubblico). È il solo posto, oltre al Raspberry, dove gira il vero CP-SAT.
   Fino al 30 novembre 2026 si chiamavano «notturni» (`prove/notturno.py`, `prove/notturni.json`, `notturni.yml`,
   `sito/notturni.py`, ramo `notturni-risultati`): rinominati su richiesta di Alb. Il ramo `notturni-risultati`
@@ -56,7 +56,7 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
 - `genera.py` non si cambia senza chiederlo: cambierebbe i casi di tutti i semi, e i risultati dei test su GitHub
   non sarebbero più confrontabili. Le impronte dei casi sono in `prove/attesi.json`.
 - Dopo una modifica a `esatto.py`: ogni orario trovato deve passare la verifica, e nessun caso deve passare da
-  «trovato» a «impossibile» o il contrario (sono risposte certe). Va rifatto su tanti casi, non solo sui 54.
+  «trovato» a «impossibile» o il contrario (sono risposte certe). Va rifatto su tanti casi, non solo sui 53.
 - `verifica.py` non deve usare niente di `esatto.py` né di `cpsat.py`: è il controllo indipendente.
 - Una regola che cambia va scritta in tutti e due i metodi (`esatto.py` e `cpsat.py`). Qui OR-Tools non si
   installa: CP-SAT vero gira solo sul Raspberry; qui si prova con un finto risolutore.
@@ -81,6 +81,10 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
   dei docenti e le ore buche (`DESCRIZIONE.md`, capitolo 24). Il costo di un orario sono le giornate di docente fuori da una preferenza.
 - Dal 30 novembre 2026 (richiesta di Alb) un docente entra al più tardi alla terza ora (`INGRESSO_MASSIMO`): il
   generatore è cambiato di conseguenza, e con lui tutti i casi «con ritardi».
+- Dal 7 dicembre 2026 (richiesta di Alb) i ritardi non sono più una scelta: ogni caso casuale ha docenti che entrano
+  tardi, e un caso è (seme, classi). `genera(seme, classi)` dà, carattere per carattere, il caso che prima era «con
+  ritardi» (anche la riga di commento resta «con ritardi»: le impronte non cambiano); quelli «senza» non ci sono più.
+  Nei risultati vecchi un caso è `[seme, classi, ritardi]`: `sito/test.py` e `prove/casi.py` tengono quelli con 1.
 - I ruoli dei due metodi (30 novembre 2026): HiGHS dà il primo orario e poi orari di partenza sempre migliori a
   domande sì/no (`esatto._buona_partenza`), e si ferma; CP-SAT riparte da quelli e li migliora con tutti i
   processori. HiGHS non minimizza più, se CP-SAT c'è (`DESCRIZIONE.md`, capitolo 24).

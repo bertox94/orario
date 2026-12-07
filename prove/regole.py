@@ -39,9 +39,9 @@ import sys
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RADICE)
 
-# le scuole su cui si prova (seme, classi, ritardi): piccole e medie, con e senza ritardi, tutte con un orario
-SCUOLE = ((0, 3, 0), (10, 3, 1), (6, 4, 1), (0, 5, 0), (2, 6, 0), (4, 7, 1), (0, 11, 0), (9, 9, 0), (0, 13, 0),
-          (2, 12, 0))
+# le scuole su cui si prova (seme, classi): piccole e medie, tutte con un orario. (Fino al 7 dicembre 2026 sette
+# erano senza docenti in ritardo: da allora i ritardi ci sono sempre, e sono gli stessi semi e classi con i ritardi)
+SCUOLE = ((0, 3), (10, 3), (6, 4), (0, 5), (2, 6), (4, 7), (0, 11), (9, 9), (0, 13), (2, 12))
 ROVINATI = 5000         # quanti orari rovinati si fanno da ogni orario giusto (li guarda solo la verifica)
 PER_REGOLA = 6          # di questi, quanti se ne scelgono per ogni regola tra quelli che violano solo lei
 MATERIE = 2             # nelle scuole provate con tutte le regole fisse: il massimo di materie al giorno
@@ -106,9 +106,9 @@ def esegui():
          'regole': [{'regola': n, 'orari': 0, 'solo': 0, **{m: 0 for m in metodi}} for n in NOMI],
          'preferenza': {'orari': 0, **{m: 0 for m in metodi}},                           # stesso conto delle giornate
          'diversi': []}
-    for numero, (seme, classi, ritardi) in enumerate(SCUOLE):
+    for numero, (seme, classi) in enumerate(SCUOLE):
         modo = scuola.OBBLIGO if numero % 2 == 0 else scuola.PREFERENZA
-        s = dict(scuola.leggi_testo(genera.genera(seme, classi, bool(ritardi))), ore_buche=modo, entrata=modo, uscita=modo)
+        s = dict(scuola.leggi_testo(genera.genera(seme, classi)), ore_buche=modo, entrata=modo, uscita=modo)
         if modo == scuola.OBBLIGO:
             s['materie_al_giorno'] = MATERIE   # (il massimo di materie al giorno, abbassato: vedi in cima)
         else:
@@ -126,7 +126,7 @@ def esegui():
         s['bloccate'] = sorted([giusto[cella], cella // C // O, cella // C % O]
                                for cella in caso.sample(lezioni, min(BLOCCATE, len(lezioni))))
         conti = esatto._Conti(s)
-        nome = 'seme %d, %d classi, %s ritardi, regole allentabili: %s' % (seme, classi, 'con' if ritardi else 'senza', modo)
+        nome = 'seme %d, %d classi, regole allentabili: %s' % (seme, classi, modo)
         # gli orari rovinati, giudicati dalla verifica; poi la scelta (vedi in cima, punto 3)
         scelti, quanti = [(giusto,) + giudizio_della_verifica(s, conti, giusto)], {}
         for _ in range(ROVINATI):
