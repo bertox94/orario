@@ -59,6 +59,7 @@ ATTENZIONE: l'ordine delle incognite e delle righe non cambia la risposta (trova
 il risolutore ci mette, anche di molto.
 """
 import time
+from itertools import chain
 
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
@@ -139,7 +140,9 @@ class _Conti:
         """PASSO 2: le regole. Ogni regola e' una riga: una somma di incognite (ognuna con il suo coefficiente) che
         deve stare tra un minimo e un massimo. Ritorna (la tabella dei coefficienti, i minimi, i massimi)."""
         G, O, C, x, b, c = self.G, self.O, self.C, self.x, self.b, self.c
-        righe, colonne, valori, minimi, massimi = [], [], [], [], []
+        # tutti i termini di tutte le righe uno dopo l'altro, e quanti ne ha ogni riga: la tabella si fa alla fine, in
+        # una volta sola (tenere tre elenchi, un elemento per termine, era la parte lenta: decine di migliaia di righe)
+        termini_di_tutte, lunghezze, minimi, massimi = [], [], [], []
 
         def regola(termini, minimo, massimo, richiesta=None):
             # una riga in piu': i suoi termini sono (incognita, coefficiente). Con `spiega`, una riga che fa parte di
@@ -155,9 +158,10 @@ class _Conti:
                 if massimo < piu:
                     regola(termini + [(r, massimo - piu)], -np.inf, massimo)
                 return
-            for incognita, coefficiente in termini:
-                righe.append(len(minimi)), colonne.append(incognita), valori.append(coefficiente)
-            minimi.append(minimo), massimi.append(massimo)
+            termini_di_tutte.extend(termini)
+            lunghezze.append(len(termini))
+            minimi.append(minimo)
+            massimi.append(massimo)
 
         T = self.T
         voci_del_docente = [[v for v in range(self.V) if t in self.docenti_di[v]] for t in range(T)]
@@ -313,7 +317,12 @@ class _Conti:
         if self.spiega:
             for incognita, richiesta in self._divieti():
                 regola([(incognita, 1)], 0, 0, richiesta)
-        tabella = coo_matrix((valori, (righe, colonne)), shape=(len(minimi), self.incognite)).tocsr()
+        # la tabella: i termini, appiattiti in (incognita, coefficiente, incognita, coefficiente...), e per ogni termine
+        # il numero della sua riga. Gli indici gia' interi a 32 bit: scipy non deve scorrerli per scegliere il tipo
+        coppie = np.fromiter(chain.from_iterable(termini_di_tutte), dtype=np.float64, count=2 * len(termini_di_tutte))
+        righe = np.repeat(np.arange(len(minimi), dtype=np.int32), lunghezze)
+        tabella = coo_matrix((coppie[1::2], (righe, coppie[0::2].astype(np.int32))),
+                             shape=(len(minimi), self.incognite)).tocsr()
         return tabella, minimi, massimi
 
     def _divieti(self):
