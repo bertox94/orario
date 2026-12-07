@@ -28,6 +28,15 @@
 </div>
 <div class="scorre"><table class="orario" id="orario"></table></div>
 <p class="nota" id="nota-orario"></p>
+{# bloccare delle lezioni: si scelgono le celle dell'orario (per classe), e vanno nella scuola come «lezioni bloccate» #}
+{% if c_e_la_scuola %}
+<div class="rigo" id="blocca" hidden>
+  <button class="secondario" id="scegli">Blocca delle lezioni</button>
+  <span id="scelte" hidden><span class="nota">Clicca le lezioni da tenere dove sono; poi</span>
+    <button id="conferma">Blocca nella scuola</button> <button class="secondario piccolo" id="annulla">Annulla</button></span>
+  <span id="esito-blocca" class="nota"></span>
+</div>
+{% endif %}
 
 <h2>Il caso</h2>
 <details><summary>Le classi e le loro lezioni</summary><div class="scorre"><table class="dati" id="classi"></table></div></details>
@@ -37,6 +46,7 @@
 {% block script %}
 <script>
 const URL_STATO = '{{ url_for('stato', n=i.numero) }}';
+const URL_BLOCCA = '{{ url_for('blocca', n=i.numero) }}';
 const tabella = document.getElementById('orario');
 // giorni, ore, classi, docenti [nome, ingresso, uscita, giorno libero (un giorno, o -2: uno qualunque)], materie [nome, tipo di aula], aule [nome, tipo],
 // voci [classe, docente, codocente, ore, materia]
@@ -62,6 +72,9 @@ function mostraStato(s) {
   document.getElementById('ferma').hidden = !s.gira;
   document.getElementById('rifai').disabled = !!s.gira;
   document.getElementById('stampa').hidden = !s.orario;   // (si stampa l'orario che c'e' in quel momento)
+  // le lezioni si bloccano da un orario valido e finito (mentre i metodi lo migliorano cambia ancora)
+  const blocca = document.getElementById('blocca');
+  if (blocca) blocca.hidden = !(s.orario && s.verifica && s.verifica.ok && !s.gira);
   mostraMetodi(s);
   mostraCosto(s);
   // la prima volta che arriva la scuola: si disegnano la griglia vuota e le tabelle del caso
@@ -169,11 +182,17 @@ function disegnaOrario() {
   // una cella: tre righe (la terza piu' chiara); il testo intero si legge fermandosi sopra con il mouse
   const tre = (...righe) => righe.map((r, i) => `<span class="${i === 2 ? 'cod' : ''}" title="${esc(r)}">${esc(r)}</span>`).join('');
   if (vista === 'classi') {
-    // per classe: in ogni cella la materia, il docente e il codocente della voce, e l'aula; o l'ora buca
+    // per classe: in ogni cella la materia, il docente e il codocente della voce, e l'aula; o l'ora buca. Le lezioni
+    // bloccate a mano hanno il bordo; quelle scelte per bloccarle, lo sfondo
+    const bloccate = new Set((scuola.bloccate || []).map(([v, g, h]) => (g * O + h) * C + scuola.voci[v][0]));
     orario.forEach((v, cella) => {
       const td = righe[cella % C].cells[1 + Math.floor(cella / C)];
       td.innerHTML = v < 0 ? '–' : tre(materia(v), nomi(v).join(', '), aula(cella));
       td.classList.toggle('buca', v < 0);
+      td.classList.toggle('bloccata', bloccate.has(cella));
+      td.classList.toggle('da-bloccare', scelte.has(cella));
+      if (bloccate.has(cella)) td.title = 'Bloccata a mano';
+      td.dataset.cella = cella;
     });
     return;
   }
@@ -200,6 +219,48 @@ function disegnaOrario() {
 // i due tasti sopra l'orario cambiano la vista
 for (const b of document.querySelectorAll('#viste button'))
   b.addEventListener('click', () => { vista = b.dataset.vista; if (scuola) disegnaOrario(); });
+
+// ---- bloccare delle lezioni ----
+// «Blocca delle lezioni»: la vista per classe, e ogni clic su una lezione la sceglie (o la toglie). «Blocca nella
+// scuola» le manda al sito, che le aggiunge alle lezioni bloccate della scuola: la prossima prova le terra' dove sono.
+let scegliendo = false;
+const scelte = new Set();   // le celle scelte
+function modoScelta(si) {
+  scegliendo = si;
+  if (!si) scelte.clear();
+  document.getElementById('scegli').hidden = si;
+  document.getElementById('scelte').hidden = !si;
+  document.getElementById('conferma').textContent = `Blocca nella scuola (${scelte.size})`;
+  if (si) vista = 'classi';
+  disegnaOrario();
+  tabella.classList.toggle('scegliendo', si);
+}
+if (document.getElementById('blocca')) {
+  document.getElementById('scegli').addEventListener('click', () => modoScelta(true));
+  document.getElementById('annulla').addEventListener('click', () => modoScelta(false));
+  tabella.addEventListener('click', e => {
+    const td = e.target.closest('td[data-cella]');
+    if (!scegliendo || !td || td.classList.contains('buca')) return;
+    const cella = Number(td.dataset.cella);
+    scelte.has(cella) ? scelte.delete(cella) : scelte.add(cella);
+    td.classList.toggle('da-bloccare', scelte.has(cella));
+    document.getElementById('conferma').textContent = `Blocca nella scuola (${scelte.size})`;
+  });
+  document.getElementById('conferma').addEventListener('click', async () => {
+    const esito = document.getElementById('esito-blocca');
+    if (!scelte.size) return void (esito.textContent = 'Nessuna lezione scelta.');
+    try {
+      const r = await fetch(URL_BLOCCA, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({celle: [...scelte]})});
+      const risposta = await r.json();
+      if (!r.ok) throw new Error(risposta.errore || 'non riuscito');
+      esito.textContent = `${risposta.bloccate} lezioni bloccate nella scuola: con «Rifai» il programma le tiene dove sono.` +
+        (risposta.problemi.length ? ' I dati della scuola però hanno dei problemi: guardali nella sua pagina.' : '');
+      modoScelta(false);
+    } catch (e) {
+      esito.textContent = 'Non bloccate: ' + e.message;
+    }
+  });
+}
 
 // ---- il caso: le lezioni di ogni classe, i docenti e le aule ----
 function disegnaCaso() {

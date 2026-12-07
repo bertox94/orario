@@ -67,6 +67,21 @@ def crea_app():
             abort(404)
         return render_template('stampa.html', p=p)
 
+    @app.route('/prova/<int:n>/blocca', methods=['POST'])
+    def blocca(n):
+        """Blocca nella scuola della prova le lezioni di alcune celle del suo orario. La pagina manda {"celle": [...]}
+        in JSON; torna {"bloccate": quante, "problemi": [...]}, o {"errore"}."""
+        p = prove.prova(n)
+        if not p or not p['stato'].get('orario') or not p['stato'].get('scuola'):
+            abort(404)
+        celle = (request.get_json(silent=True) or {}).get('celle') or []
+        try:
+            quante, problemi = scuole.blocca(p['info']['scuola'], p['stato']['scuola'], p['stato']['orario'],
+                                             [int(c) for c in celle])
+        except (TypeError, ValueError) as e:
+            return jsonify(errore=str(e)), 400
+        return jsonify(bloccate=quante, problemi=problemi)
+
     @app.route('/ferma', methods=['POST'])
     def ferma():
         prove.ferma()

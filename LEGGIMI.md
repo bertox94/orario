@@ -69,6 +69,7 @@ stessa materia e gli stessi docenti si sommano.
 7. **La giornata della classe.** Le prime ore di ogni giorno hanno lezione, e dopo un'ora buca la classe ha solo ore
    buche.
 8. **Le aule.** Ogni lezione è in un'aula del tipo che la sua materia chiede, e in un'aula c'è una classe per volta.
+9. **Le lezioni bloccate.** Se la scuola ha messo a mano delle lezioni in un posto preciso, sono lì.
 
 ## Il sito
 
@@ -81,7 +82,8 @@ python3 -m sito avvia --host 0.0.0.0 --porta 8000   # visibile dalla rete locale
   settimana; le regole), scritti a mano o generati a caso da un seme, e «Fai l'orario»: la pagina della prova mostra
   in tempo reale l'esito (trovato, impossibile, limite di tempo), la verifica regola per regola, l'orario e il caso.
   «Fai l'orario stanotte» dà alla scuola due ore invece di cinque minuti, di notte; «Stampa l'orario» fa un foglio
-  per classe e uno per docente.
+  per classe e uno per docente. Delle lezioni si possono bloccare a mano in un posto preciso, anche scegliendole
+  dall'orario di una prova.
 - **Test**: li esegue GitHub una volta alla settimana, a ogni modifica del programma, e quando lo si chiede dalla
   pagina. Sono due: le regole (orari giusti e orari rovinati apposta, giudicati dalla verifica e dai due metodi, che
   devono essere d'accordo: `prove/regole.py`) e i casi (480 scuole casuali di cui si rifà l'orario). La pagina cambia

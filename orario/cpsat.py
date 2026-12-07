@@ -194,6 +194,13 @@ def modello(scuola, cp=cp_model):
                     insieme = [x[v, g, h] for v in sue if (v, g, h) in x]
                     if len(insieme) > quante:
                         m.Add(sum(insieme) <= quante)
+    # ---- regola 9: ogni lezione bloccata e' nella sua cella (se la' i suoi docenti non ci possono essere, la x non
+    #      esiste: il caso e' impossibile) ----
+    for v, g, h in scuola.get('bloccate', []):
+        if (v, g, h) in x:
+            m.Add(x[v, g, h] == 1)
+        else:
+            m.AddBoolOr([])
     # con la preferenza: meno giornate pagate possibile
     if pagate:
         m.Minimize(sum(pagate))

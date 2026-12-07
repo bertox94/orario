@@ -13,7 +13,10 @@ pagina mostra e modifica, con i nomi scritti per esteso (non i numeri che usa il
          nome di un giorno, o "qualunque" (lo sceglie il programma): ogni docente ne ha uno; i vincoli: "",
          "entrata", "uscita" o "entrata+uscita": per lui quell'ora e' un obbligo anche se per la scuola e' una
          preferenza
-     "lezioni": [[classe, materia, docente, codocente o "", ore], ...]}
+     "lezioni": [[classe, materia, docente, codocente o "", ore], ...],
+     "bloccate": [[classe, giorno, ora, materia, docente, codocente o ""], ...]}
+         le lezioni bloccate a mano: un'ora di quella lezione e' in quella cella (giorno e ora sono nomi); il resto
+         dell'orario lo fa il programma (regola 9 di orario/scuola.py)
 
 Il percorso:
 1. nuova(): una scuola vuota, oppure con i dati di un caso casuale da cui partire;
@@ -42,7 +45,7 @@ def vuota():
     return {'giorni': list(GIORNI), 'ore': list(ORE), 'obbligatorie': OBBLIGATORIE,
             'ore_buche': _scuola.PREFERENZA,
             'entrata': _scuola.PREFERENZA, 'uscita': _scuola.PREFERENZA, 'pesi': dict(PESI),
-            'materie': [], 'aule': [], 'docenti': [], 'lezioni': []}
+            'materie': [], 'aule': [], 'docenti': [], 'lezioni': [], 'bloccate': []}
 
 
 def da_testo(testo):
@@ -56,7 +59,16 @@ def da_testo(testo):
             'materie': s['materie'],
             'aule': s['aule'], 'docenti': [[d[0], d[1], d[2], giorno[d[3]], VINCOLI[d[4]]] for d in s['docenti']],
             'lezioni': [[s['classi'][k], s['materie'][m][0], nome[a], nome[b] if b >= 0 else '', ore]
-                        for k, a, b, ore, m in s['voci']]}
+                        for k, a, b, ore, m in s['voci']],
+            'bloccate': [bloccata(s, v, g, h) for v, g, h in s.get('bloccate', [])]}
+
+
+def bloccata(s, v, g, h):
+    """Una lezione bloccata come la scrive la pagina, dalla scuola del programma (orario/scuola.py): la voce v nel
+    giorno g all'ora h."""
+    k, a, b, _, m = s['voci'][v]
+    return [s['classi'][k], s['giorni'][g], s['ore'][h], s['materie'][m][0], s['docenti'][a][0],
+            s['docenti'][b][0] if b >= 0 else '']
 
 
 def _pulisci(dati):
@@ -83,7 +95,8 @@ def _pulisci(dati):
                          for voce in PESI},
                 'docenti': [[nome(d[0]), intero(d[1]), intero(d[2]), nome(d[3]),
                              d[4] if len(d) > 4 and d[4] in VINCOLI else ''] for d in dati['docenti']],
-                'lezioni': [[nome(k), nome(m), nome(a), nome(b), intero(ore)] for k, m, a, b, ore in dati['lezioni']]}
+                'lezioni': [[nome(k), nome(m), nome(a), nome(b), intero(ore)] for k, m, a, b, ore in dati['lezioni']],
+                'bloccate': [[nome(x) for x in riga] for riga in dati.get('bloccate', [])]}
     except (KeyError, TypeError, ValueError):
         raise ValueError('I dati della scuola non sono scritti come devono.')
 
@@ -137,6 +150,28 @@ def problemi(dati):
             p.append('%s: le ore devono essere almeno 1.' % dove)
     if not dati['lezioni']:
         p.append('Non c\'è ancora nessuna lezione.')
+    # le lezioni bloccate: una lezione che c'e', in un giorno e un'ora che ci sono, una per cella, e non piu' delle
+    # ore della lezione
+    lezioni = {}   # (classe, materia, docente, codocente) -> ore (le righe uguali si sommano, come nel programma)
+    for classe, materia, docente, codocente, quante in dati['lezioni']:
+        for chiave in ((classe, materia, docente, codocente), (classe, materia, codocente, docente)):
+            lezioni[chiave] = lezioni.get(chiave, 0) + quante
+    celle, per_lezione = set(), {}
+    for classe, giorno, ora, materia, docente, codocente in dati.get('bloccate', []):
+        dove = 'Lezione bloccata (%s, %s %s)' % (classe or '?', giorno or '?', ora or '?')
+        if (classe, materia, docente, codocente) not in lezioni:
+            p.append('%s: %s non è una lezione di %s.' % (dove, ' con '.join(x for x in (materia, docente) if x)
+                                                              or 'la lezione scelta', classe or 'questa classe'))
+        elif giorno not in giorni or ora not in ore:
+            p.append('%s: il giorno o l\'ora non c\'è più.' % dove)
+        elif (classe, giorno, ora) in celle:
+            p.append('%s: in quella cella c\'è già un\'altra lezione bloccata.' % dove)
+        else:
+            celle.add((classe, giorno, ora))
+            chiave = (classe, materia) + tuple(sorted((docente, codocente)))
+            per_lezione[chiave] = per_lezione.get(chiave, 0) + 1
+            if per_lezione[chiave] == lezioni[(classe, materia, docente, codocente)] + 1:
+                p.append('%s: di %s con %s sono bloccate più ore di quante ne ha.' % (dove, materia, docente))
     # se fin qui va tutto, la parola al programma: legge il caso come lo leggera' per fare l'orario
     if not p:
         try:
@@ -158,6 +193,8 @@ def testo(dati):
     righe += ['docente\t%s\t%d\t%d\t%s' % tuple(d[:4]) + ('\t' + d[4] if d[4] else '') for d in dati['docenti']]
     righe += ['\t'.join(['lezione', classe, str(quante), materia, docente] + ([codocente] if codocente else []))
               for classe, materia, docente, codocente, quante in dati['lezioni']]
+    righe += ['\t'.join(['blocca', classe, giorno, ora, materia, docente] + ([codocente] if codocente else []))
+              for classe, giorno, ora, materia, docente, codocente in dati.get('bloccate', [])]
     return '\n'.join(righe) + '\n'
 
 
@@ -174,6 +211,7 @@ def scuola(numero):
             if len(docente) < 5:   # (salvata prima che ci fossero i vincoli dei docenti)
                 docente.append('')
         s['dati'].setdefault('pesi', dict(PESI))
+        s['dati'].setdefault('bloccate', [])   # (salvata prima che ci fossero le lezioni bloccate)
     return s
 
 
@@ -195,6 +233,21 @@ def salva(numero, nome, dati):
     nome = ' '.join(str(nome).split()) or 'Scuola %d' % numero
     archivio.scrivi(_file(numero), {'numero': numero, 'nome': nome, 'modificata': time.time(), 'dati': dati})
     return problemi(dati)
+
+
+def blocca(numero, scuola_della_prova, orario, celle):
+    """Blocca nella scuola le lezioni di alcune celle dell'orario di una prova (la scuola come la legge il programma,
+    con il suo orario: una voce per cella). Una lezione gia' bloccata nella stessa cella si sostituisce. Ritorna
+    (quante ne ha bloccate, i problemi che i dati hanno dopo). ValueError se la scuola non c'e'."""
+    s = scuola(numero)
+    if not s:
+        raise ValueError('La scuola non c\'è più.')
+    G, O, C = (len(scuola_della_prova[x]) for x in ('giorni', 'ore', 'classi'))
+    nuove = [bloccata(scuola_della_prova, orario[cella], cella // C // O, cella // C % O)
+             for cella in sorted(set(celle)) if 0 <= cella < len(orario) and orario[cella] >= 0]
+    dove = {tuple(b[:3]) for b in nuove}
+    dati = dict(s['dati'], bloccate=[b for b in s['dati']['bloccate'] if tuple(b[:3]) not in dove] + nuove)
+    return len(nuove), salva(numero, s['nome'], dati)
 
 
 def elimina(numero):

@@ -34,6 +34,7 @@
 <div class="rigo" id="sezioni">
   <button class="secondario scelta" data-sezione="docenti">Docenti</button>
   <button class="secondario scelta" data-sezione="lezioni">Lezioni</button>
+  <button class="secondario scelta" data-sezione="bloccate">Lezioni bloccate</button>
   <button class="secondario scelta" data-sezione="materie">Materie</button>
   <button class="secondario scelta" data-sezione="aule">Aule</button>
   <button class="secondario scelta" data-sezione="settimana">Settimana</button>
@@ -69,7 +70,8 @@
 // ---- i dati ----
 // Quelli di sito/scuole.py, con i nomi scritti per esteso:
 //   giorni, ore, obbligatorie, ore_buche, entrata e uscita (preferenza | obbligo), materie [nome, tipo di aula], aule [nome, tipo],
-//   docenti [nome, ingresso, uscita, giorno libero], lezioni [classe, materia, docente, codocente o '', ore]
+//   docenti [nome, ingresso, uscita, giorno libero], lezioni [classe, materia, docente, codocente o '', ore],
+//   bloccate [classe, giorno, ora, materia, docente, codocente o '']
 // La pagina li tiene qui, li cambia a ogni campo modificato e li manda tutti insieme con «Salva».
 let dati = {{ s.dati|tojson }};
 let sezione = 'docenti';     // la sezione che si vede
@@ -144,6 +146,21 @@ const SEZIONI = {
           `<tr><td>${campo(i, 0, k, 'list="classi" size="8"')}</td><td>${scelta(i, 1, m, materie)}</td><td>${scelta(i, 2, a, docenti)}</td>` +
           `<td>${scelta(i, 3, b, [['', '–'], ...docenti])}</td><td>${numeroCampo(i, 4, ore)}</td><td>${togli(i)}</td></tr>`),
           'Aggiungi una lezione');
+    },
+  },
+  bloccate: {
+    spiegazione: 'Le lezioni che vuoi in un posto preciso: un\'ora di quella lezione va in quel giorno a quell\'ora, e il programma fa il resto dell\'orario intorno. Si possono anche scegliere dall\'orario di una prova, con «Blocca delle lezioni». Se nessun orario le rispetta tutte, la prova dice quali creano il problema.',
+    righe: () => dati.bloccate,
+    nuova: () => [classeScelta || classi()[0] || '', dati.giorni[0] || '', dati.ore[0] || '', '', '', ''],
+    disegna() {
+      const giorni = dati.giorni.map(g => [g, g]), ore = dati.ore.map(o => [o, o]);
+      // le lezioni di una classe, come scelta: il valore e' [materia, docente, codocente] scritto in JSON
+      const lezioniDi = k => dati.lezioni.filter(l => l[0] === k).map(l => [JSON.stringify([l[1], l[2], l[3]]),
+        `${l[1]}: ${l[2]}${l[3] ? ' con ' + l[3] : ''}`]);
+      return tabella(['Classe', 'Giorno', 'Ora', 'Lezione'], dati.bloccate.map(([k, g, o, m, a, b], i) =>
+        `<tr><td>${scelta(i, 0, k, classi().map(c => [c, c]))}</td><td>${scelta(i, 1, g, giorni)}</td><td>${scelta(i, 2, o, ore)}</td>` +
+        `<td>${scelta(i, 'lezione', m ? JSON.stringify([m, a, b]) : '', lezioniDi(k))}</td><td>${togli(i)}</td></tr>`),
+        'Blocca una lezione');
     },
   },
   materie: {
@@ -247,6 +264,9 @@ function rinomina(prima, dopo) {
   if (!prima || prima === dopo) return;
   if (sezione === 'docenti') for (const l of dati.lezioni) for (const c of [2, 3]) if (l[c] === prima) l[c] = dopo;
   if (sezione === 'materie') for (const l of dati.lezioni) if (l[1] === prima) l[1] = dopo;
+  // (anche nelle lezioni bloccate: [classe, giorno, ora, materia, docente, codocente])
+  if (sezione === 'docenti') for (const l of dati.bloccate) for (const c of [4, 5]) if (l[c] === prima) l[c] = dopo;
+  if (sezione === 'materie') for (const l of dati.bloccate) if (l[3] === prima) l[3] = dopo;
 }
 
 // un campo di una tabella e' cambiato: cambia il dato della sua riga e della sua colonna
@@ -268,6 +288,16 @@ box.addEventListener('change', e => {
     t.checked ? suoi.add(t.dataset.vincolo) : suoi.delete(t.dataset.vincolo);
     riga[4] = ['entrata', 'uscita'].filter(x => suoi.has(x)).join('+');
     return modificato();
+  }
+  // nelle lezioni bloccate, la lezione scelta: materia, docente e codocente insieme; cambiando classe si sceglie di nuovo
+  if (sezione === 'bloccate' && t.dataset.c === 'lezione') {
+    dati.bloccate[Number(t.dataset.i)].splice(3, 3, ...JSON.parse(t.value || '["", "", ""]'));
+    return modificato();
+  }
+  if (sezione === 'bloccate' && t.dataset.c === '0') {
+    dati.bloccate[Number(t.dataset.i)].splice(0, 6, t.value, ...dati.bloccate[Number(t.dataset.i)].slice(1, 3), '', '', '');
+    modificato();
+    return disegna();
   }
   const riga = SEZIONI[sezione].righe()[Number(t.dataset.i)], c = Number(t.dataset.c);
   const numero = t.type === 'number' || (sezione === 'docenti' && (c === 1 || c === 2));
@@ -318,6 +348,8 @@ box.addEventListener('click', e => {
               : sezione === 'materie' ? dati.lezioni.filter(l => nome && l[1] === nome) : [];
     if (sue.length && !confirm(`${nome} ha ${sue.length} lezioni: si tolgono anche quelle. Continuare?`)) return;
     dati.lezioni = dati.lezioni.filter(l => !sue.includes(l));
+    // (e le sue lezioni bloccate)
+    if (sue.length) dati.bloccate = dati.bloccate.filter(l => sezione === 'docenti' ? l[4] !== nome && l[5] !== nome : l[3] !== nome);
     SEZIONI[sezione].righe().splice(sezione === 'lezioni' ? dati.lezioni.indexOf(righe[i]) : i, 1);
     modificato();
     disegna();

@@ -18,6 +18,8 @@ LE PAROLE
 - giorno libero: un giorno in cui il docente non insegna. Ogni docente ne ha uno: un giorno preciso, oppure, quando
   non e' specificato, «uno qualunque»: quale sia lo sceglie il programma.
 - ore obbligatorie: le prime ore di ogni giorno, che in ogni classe hanno sempre lezione.
+- lezione bloccata: un'ora di una voce che la scuola mette a mano in una cella precisa (un giorno e un'ora); il
+  programma fa il resto intorno (7 dicembre 2026, richiesta di Alb).
 
 LE REGOLE DI UN ORARIO (le controlla verifica.py; esatto.py le scrive come conti). Sono otto:
 1. LE ORE: ogni voce fa esattamente le sue ore, nella sua classe;
@@ -46,6 +48,8 @@ LE REGOLE DI UN ORARIO (le controlla verifica.py; esatto.py le scrive come conti
 7. LA GIORNATA DELLA CLASSE: in ogni classe le prime ore di ogni giorno (le obbligatorie) hanno lezione, e dopo
    un'ora buca la classe quel giorno non ha piu' lezione;
 8. LE AULE: ogni lezione si fa in un'aula del tipo che la sua materia chiede, e in un'aula c'e' una classe per volta.
+Quando la scuola blocca delle lezioni a mano c'e' una regola in piu':
+9. LE LEZIONI BLOCCATE: ogni lezione bloccata e' nella sua cella (le altre ore della stessa voce le mette il programma).
 (Fino al 27 novembre 2026 erano scritte come tredici regole: le stesse, una per frase. Sono state raggruppate su
 richiesta di Alb; gli orari non cambiano.)
 
@@ -59,7 +63,8 @@ LA SCUOLA e' un dizionario:
      "docenti": [[nome, ingresso, uscita, giorno libero, vincoli], ...],
                         giorno libero: un giorno, o QUALUNQUE; vincoli: ENTRATA_FISSA + USCITA_FISSA (o 0)
      "materie": [[nome, tipo di aula], ...], "aule": [[nome, tipo], ...],
-     "voci": [[classe, docente, codocente o -1, ore, materia], ...]}
+     "voci": [[classe, docente, codocente o -1, ore, materia], ...],
+     "bloccate": [[voce, giorno, ora], ...]}       le lezioni bloccate (regola 9), in ordine; una per cella
 Classi, docenti, materie e aule sono numerati nell'ordine in cui compaiono nel file. Le voci sono in ordine di classe,
 poi di docente, di codocente e di materia; in una coppia il docente con il numero piu' basso viene per primo, cosi' la stessa coppia
 nella stessa classe, con la stessa materia, e' sempre la stessa voce.
@@ -83,6 +88,10 @@ IL FILE DI UN CASO: testo, una riga per cosa, con i campi separati da TAB (le ri
                                      VINCOLI: «entrata», «uscita» o «entrata+uscita»: per questo docente quell'ora
                                      e' un obbligo anche se per la scuola e' una preferenza
     lezione  CLASSE  ORE  MATERIA  DOCENTE [CODOCENTE]
+    blocca  CLASSE  GIORNO  ORA  MATERIA  DOCENTE [CODOCENTE]
+                                     un'ora di quella lezione e' in quella cella (GIORNO e ORA sono nomi); la
+                                     lezione ci deve essere (anche scritta dopo), e una cella ha al massimo una
+                                     lezione bloccata; di una lezione se ne bloccano al massimo le sue ore
 Una classe nasce la prima volta che compare in una lezione; la materia e i docenti di una lezione devono essere gia'
 stati dichiarati; piu' righe con la stessa classe, la stessa materia e gli stessi docenti si sommano in una voce sola.
 Per ogni materia usata in una lezione ci deve essere almeno un'aula del suo tipo.
@@ -226,6 +235,7 @@ def leggi_testo(testo, nome='il caso'):
     pesi = {voce: 1 for voce in ALLENTABILI}
     materie, tipo_materia, aule, tipo_aula = [], [], [], []
     voci = {}   # (classe, docente, codocente, materia) -> ore
+    da_bloccare = []   # le righe «blocca», come sono scritte (si guardano alla fine: la lezione puo' venire dopo)
 
     # PASSO 1: una riga alla volta. La prima parola dice che cosa c'e' nella riga.
     for numero, riga in enumerate(testo.split('\n'), 1):
@@ -283,6 +293,9 @@ def leggi_testo(testo, nome='il caso'):
                     ok = (k, a, b, m) in voci or len(voci) < MAX_VOCI
                     if ok:
                         voci[(k, a, b, m)] = voci.get((k, a, b, m), 0) + quante   # righe uguali si sommano
+            elif cosa == 'blocca' and n in (6, 7):
+                da_bloccare.append((numero, campi[1:]))
+                ok = True
             else:
                 ok = False
         except ValueError:   # dove ci voleva un numero c'e' altro
@@ -318,7 +331,32 @@ def leggi_testo(testo, nome='il caso'):
             raise ValueError('%s: per %s serve un\'aula di tipo «%s», e non ce n\'è nessuna'
                              % (nome, materie[m], tipo_materia[m]))
 
-    # PASSO 3: la scuola, con le voci in ordine di classe, docente, codocente, materia
+    # PASSO 3: le voci in ordine di classe, docente, codocente, materia; e le lezioni bloccate, con il numero della
+    # loro voce (la lezione ci deve essere, una cella ha al massimo una lezione bloccata, e di una voce non se ne
+    # bloccano piu' delle sue ore)
+    elenco = sorted(voci.items())
+    numero_della = {chiave: v for v, (chiave, _) in enumerate(elenco)}
+    bloccate, celle_bloccate = [], set()
+    for numero, (classe, giorno, ora, materia, docente, *codocente) in da_bloccare:
+        a = docenti.index(docente) if docente in docenti else -1
+        b = docenti.index(codocente[0]) if codocente and codocente[0] in docenti else -1
+        if 0 <= b < a:
+            a, b = b, a
+        chiave = (classi.index(classe) if classe in classi else -1, a, b,
+                  materie.index(materia) if materia in materie else -1)
+        if chiave not in numero_della or giorno not in giorni or ora not in ore or (codocente and b < 0):
+            raise ValueError('%s, riga %d: la lezione bloccata non è una lezione della scuola, o il giorno o l\'ora '
+                             'non ci sono' % (nome, numero))
+        g, h = giorni.index(giorno), ore.index(ora)
+        if (chiave[0], g, h) in celle_bloccate:
+            raise ValueError('%s, riga %d: in %s, %s alle %s c\'è già un\'altra lezione bloccata'
+                             % (nome, numero, classe, giorno, ora))
+        celle_bloccate.add((chiave[0], g, h))
+        bloccate.append([numero_della[chiave], g, h])
+    for v, (_, quante) in enumerate(elenco):
+        if sum(1 for b in bloccate if b[0] == v) > quante:
+            raise ValueError('%s: di %s in %s sono bloccate più ore di quante ne ha' % (
+                nome, materie[elenco[v][0][3]], classi[elenco[v][0][0]]))
     return {'giorni': giorni, 'ore': ore, 'classi': classi, 'obbligatorie': max(0, min(obbligatorie, len(ore))),
             'ore_di_seguito': ORE_DI_SEGUITO, 'materie_al_giorno': MATERIE_AL_GIORNO, 'buche_al_giorno': BUCHE_AL_GIORNO,
             'ore_per_una_buca': ORE_PER_UNA_BUCA, 'lezioni_al_giorno': LEZIONI_AL_GIORNO,
@@ -327,7 +365,7 @@ def leggi_testo(testo, nome='il caso'):
             'pesi': pesi,
             'docenti': [[docente, ingresso[t], uscita[t], libero[t], vincoli[t]] for t, docente in enumerate(docenti)],
             'materie': [list(x) for x in zip(materie, tipo_materia)], 'aule': [list(x) for x in zip(aule, tipo_aula)],
-            'voci': [[k, a, b, quante, m] for (k, a, b, m), quante in sorted(voci.items())]}
+            'voci': [[k, a, b, quante, m] for (k, a, b, m), quante in elenco], 'bloccate': sorted(bloccate)}
 
 
 def scrivi(scuola):
@@ -345,4 +383,8 @@ def scrivi(scuola):
     for k, a, b, ore, m in scuola['voci']:
         righe.append('\t'.join(['lezione', scuola['classi'][k], str(ore), scuola['materie'][m][0], docenti[a][0]]
                                + ([docenti[b][0]] if b >= 0 else [])))
+    for v, g, h in scuola.get('bloccate', []):
+        k, a, b, _, m = scuola['voci'][v]
+        righe.append('\t'.join(['blocca', scuola['classi'][k], giorni[g], scuola['ore'][h], scuola['materie'][m][0],
+                                 docenti[a][0]] + ([docenti[b][0]] if b >= 0 else [])))
     return '\n'.join(righe) + '\n'

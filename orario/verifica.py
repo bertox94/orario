@@ -9,13 +9,15 @@ lezione, le ore buche) alla fine di ogni giorno; il giorno libero qualunque e le
 from .scuola import (PREFERENZA, QUALUNQUE, buche_consentite, docenti_della_voce, fissa,
                      giornate_dopo_l_uscita, giornate_fuori_regola, giornate_prima_dell_entrata, ha_preferenze)
 
-# le otto regole (scuola.py), nell'ordine in cui compaiono nel risultato
-ORE, UNA_CLASSE_PER_VOLTA, A_SCUOLA, IN_UNA_CLASSE, MATERIE, GIORNATA_DEL_DOCENTE, GIORNATA_DELLA_CLASSE, AULE = range(8)
+# le otto regole (scuola.py), nell'ordine in cui compaiono nel risultato; la nona solo se la scuola blocca delle lezioni
+ORE, UNA_CLASSE_PER_VOLTA, A_SCUOLA, IN_UNA_CLASSE, MATERIE, GIORNATA_DEL_DOCENTE, GIORNATA_DELLA_CLASSE, AULE, \
+    BLOCCATE = range(9)
 
 
 def regole(scuola):
     """Le otto regole in parole, con i numeri di questa scuola: sono i nomi che si leggono nel risultato. Con le ore
-    buche come preferenza la regola 6 dice solo quello che resta tassativo."""
+    buche come preferenza la regola 6 dice solo quello che resta tassativo. Se la scuola blocca delle lezioni a mano,
+    c'e' anche la nona."""
     s = scuola
     if s['ore_buche'] == PREFERENZA:
         buche = 'mai più di %d ore buche' % s['tetto_buche']
@@ -32,7 +34,10 @@ def regole(scuola):
             materie,
             'in un giorno un docente fa al massimo %d ore di lezione; %s' % (s['lezioni_al_giorno'], buche),
             'in ogni classe le prime %d ore hanno lezione, e dopo un\'ora buca non c\'è più lezione' % s['obbligatorie'],
-            'ogni lezione è in un\'aula del tipo giusto, e in un\'aula c\'è una classe per volta')
+            'ogni lezione è in un\'aula del tipo giusto, e in un\'aula c\'è una classe per volta') + (
+                ('la lezione bloccata a mano è dove è stata bloccata' if len(s['bloccate']) == 1 else
+                 'le %d lezioni bloccate a mano sono dove sono state bloccate' % len(s['bloccate']),)
+                if s.get('bloccate') else ())
 
 
 def preferenza_in_parole(scuola):
@@ -163,6 +168,13 @@ def verifica(scuola, orario, aule):
             chi = docenti[a][0] + (' con ' + docenti[b][0] if b >= 0 else '')
             non_rispettata(ORE, '%s in %s: %d ore nell\'orario, devono essere %d' % (
                 chi, classi[k], fatte[v], quante))
+    # le lezioni bloccate: ognuna nella sua cella
+    for v, g, o in scuola.get('bloccate', []):
+        k, a, b, _, m = voci[v]
+        if orario[(g * O + o) * C + k] != v:
+            non_rispettata(BLOCCATE, '%s %s, %s: doveva esserci %s con %s, bloccata a mano' % (
+                giorni[g], ore[o], classi[k], scuola['materie'][m][0],
+                docenti[a][0] + (' e ' + docenti[b][0] if b >= 0 else '')))
     risultato = {'ok': int(all(c[1] for c in controlli)), 'controlli': controlli}
     # le preferenze: le giornate di docente che non rispettano una regola che la scuola ha come preferenza (non
     # tolgono la validita'). `fuori` dice quante sono, `costo` le pesa (e' quello che si rende minimo), `elenco` le

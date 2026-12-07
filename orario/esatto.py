@@ -35,6 +35,7 @@ LE REGOLE (le otto di scuola.py), ognuna come somme che devono stare tra due num
    Non servono incognite in piu';
 7. la giornata della classe: le b delle prime ore non possono valere 1; e dopo un'ora buca solo ore buche: b dell'ora
    dopo >= b di quest'ora;
+9. le lezioni bloccate: la x di una lezione bloccata vale 1 (una riga con minimo e massimo 1);
 8. le aule: in ogni ora le lezioni che chiedono un tipo di aula sono al massimo quante le aule di quel tipo. Quale
    aula tocca a ogni lezione non serve deciderlo nei conti: se le aule bastano, in ogni ora le si distribuisce dopo
    (_Conti.aule).
@@ -272,6 +273,10 @@ class _Conti:
                 for g in range(G):
                     for h in range(O):
                         regola([(x(v, g, h), 1) for v in sue], 0, len(quante))
+        # regola 9: ogni lezione bloccata e' nella sua cella (se li' i suoi docenti non possono esserci, la x ha
+        # massimo 0, e il caso risulta impossibile)
+        for v, g, h in self.scuola.get('bloccate', []):
+            regola([(x(v, g, h), 1)], 1, 1)
         tabella = coo_matrix((valori, (righe, colonne)), shape=(len(minimi), self.incognite)).tocsr()
         return tabella, minimi, massimi
 

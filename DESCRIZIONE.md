@@ -4,7 +4,7 @@ Questo documento descrive tutto il programma e il sito con il dettaglio che serv
 codice: che cosa fanno, con quali dati, con quali regole e numeri, che cosa mostrano, quali comandi e quali indirizzi
 hanno. Dove un numero o un ordine conta (perché cambiandolo cambiano i risultati) è scritto.
 
-Stato descritto: `main` al 26 novembre 2026. È tutto in Python.
+Stato descritto: `main` al 7 dicembre 2026. È tutto in Python.
 
 Indice
 
@@ -30,6 +30,9 @@ Indice
 20. I due metodi insieme: HiGHS e CP-SAT
 21. I test su GitHub
 22. Le ore buche dei docenti come preferenza
+23. I test delle regole
+24. Le regole che una scuola può avere come preferenza
+25. Le lezioni bloccate a mano
 
 ---
 
@@ -96,6 +99,8 @@ Le regole di un orario valido:
    un'ora buca la classe quel giorno non ha più lezione.
 8. **Le aule.** Ogni lezione si fa in un'aula del tipo che la sua materia chiede, e in un'aula c'è una classe per
    volta.
+9. **Le lezioni bloccate** (solo se la scuola ne ha: 7 dicembre 2026, richiesta di Alb). Ogni lezione bloccata a
+   mano è nella sua cella (capitolo 25).
 
 Fino al 27 novembre 2026 erano scritte come tredici regole, una per frase; sono state raggruppate in otto su
 richiesta di Alb, senza cambiare che cosa chiedono (gli orari sono gli stessi). Quando sono nate: aule, uscita e
@@ -114,7 +119,8 @@ Una scuola, nel programma e nello stato, è scritta così:
  "lezioni_al_giorno": 5,
  "docenti": [[nome, ingresso, uscita, giorno libero], ...],
  "materie": [[nome, tipo di aula], ...], "aule": [[nome, tipo], ...],
- "voci": [[classe, docente, codocente o -1, ore, materia], ...]}
+ "voci": [[classe, docente, codocente o -1, ore, materia], ...],
+ "bloccate": [[voce, giorno, ora], ...]}
 ```
 
 Il giorno libero è il numero di un giorno, o −2 (uno qualunque). Classi, docenti, materie e aule sono
@@ -158,6 +164,9 @@ lezione	C01	2	Scienze	Sirius	Zelda
 - `lezione CLASSE ORE MATERIA DOCENTE [CODOCENTE]`: la classe nasce la prima volta che compare; la materia e i docenti
   devono essere già stati dichiarati; i due di una coppia devono essere diversi; le ore devono essere più di 0. Più
   righe con la stessa classe, la stessa materia e gli stessi docenti si sommano in una voce sola.
+- `blocca CLASSE GIORNO ORA MATERIA DOCENTE [CODOCENTE]`: un'ora di quella lezione è in quella cella (capitolo 25).
+  GIORNO e ORA sono nomi. La lezione ci deve essere (anche scritta dopo); una cella ha al massimo una lezione
+  bloccata; di una lezione non se ne bloccano più delle sue ore.
 
 Il file è rifiutato (con la riga dell'errore) se una riga non si capisce o supera i limiti, se mancano giorni, ore
 o lezioni, o se per una materia usata in una lezione non c'è nessuna aula del suo tipo.
@@ -256,7 +265,7 @@ dimostra che non esiste.
 - `f[t, g]`: il giorno g è il giorno libero del docente t. Ci sono solo per i docenti che non hanno un giorno libero
   preciso.
 
-**Le regole** (le otto del capitolo 2), ognuna come somme che devono stare tra due numeri:
+**Le regole** (le otto del capitolo 2, e la nona se la scuola ha lezioni bloccate), ognuna come somme che devono stare tra due numeri:
 
 | Regola | Come conto |
 |---|---|
@@ -339,7 +348,7 @@ l'ordine in cui sono scritti i conti.
 ## 6. La verifica dell'orario trovato
 
 Quando il programma trova un orario lo ricontrolla subito una parte che **non usa niente del metodo**: legge solo la
-scuola e le celle, e controlla da capo le otto regole del capitolo 2. Per ogni regola dice se è rispettata e, se no,
+scuola e le celle, e controlla da capo le otto regole del capitolo 2 (nove se la scuola ha lezioni bloccate). Per ogni regola dice se è rispettata e, se no,
 il primo punto in cui non lo è (per esempio «Ven 10: Zelda e' in C01 e in C03»). Nello stato finisce sotto
 `verifica`; il sito la mostra in un riquadro. Un orario che non passa la verifica è un errore del programma, e nei
 test su GitHub è un allarme.
@@ -541,6 +550,7 @@ Il sito li legge da lì e li tiene in memoria due minuti. Se GitHub non si raggi
 | `/prova/N/elimina` | POST | Elimina la prova, e torna alla sua scuola. |
 | `/prova/N/stampa` | GET | L'orario della prova da stampare: un foglio per classe e uno per docente. |
 | `/scuola/N/notte` | POST | Mette la scuola tra quelle di cui fare l'orario stanotte (con `togli`: la toglie). |
+| `/prova/N/blocca` | POST | Blocca nella scuola le lezioni di alcune celle dell'orario: corpo JSON `{"celle": [...]}`; risponde `{"bloccate", "problemi"}` (capitolo 25). |
 | `/ferma` | POST | Ferma la prova che gira. |
 | `/test` | GET | La pagina dei test su GitHub. |
 | `/test/aggiungi` | POST | Aggiunge casi (semi_da, semi_a, classi_da, classi_a, ritardi): un commit su GitHub. |
@@ -681,7 +691,8 @@ caso casuale: seme, classi, ritardi) e poi, se si vuole, si cambia.
 {"giorni": [nomi], "ore": [nomi], "obbligatorie": N,
  "materie": [[nome, tipo di aula], ...], "aule": [[nome, tipo], ...],
  "docenti": [[nome, ingresso, uscita, giorno libero], ...],
- "lezioni": [[classe, materia, docente, codocente o "", ore], ...]}
+ "lezioni": [[classe, materia, docente, codocente o "", ore], ...],
+ "bloccate": [[classe, giorno, ora, materia, docente, codocente o ""], ...]}
 ```
 
 Ingresso e uscita sono indici di ore; il giorno libero è il nome di un giorno o `qualunque`. Le classi non
@@ -1017,3 +1028,25 @@ di rovinare un orario ce n'è uno fatto per lei: scambiare due lezioni della ste
 di materie diverse (cambia solo quali materie il docente insegna in quei giorni). Misurato qui con HiGHS: 570
 orari, 21 violano la regola delle materie (14 solo quella), nessun disaccordo.
 
+## 25. Le lezioni bloccate a mano
+
+(7 dicembre 2026, richiesta di Alb.) Un orario vero non si accetta mai così com'è: si ritocca. Una **lezione
+bloccata** è un'ora di una lezione che la scuola mette a mano in una cella precisa (una classe, un giorno, un'ora);
+il programma fa il resto dell'orario intorno.
+
+- Nel caso: la riga `blocca CLASSE GIORNO ORA MATERIA DOCENTE [CODOCENTE]` (capitolo 3). Nella scuola del programma:
+  `"bloccate": [[voce, giorno, ora], ...]`, in ordine.
+- È la **regola 9**: nei conti di HiGHS una riga «la x di quella voce in quella cella vale 1»; in CP-SAT la x vale
+  1 (se la x non esiste, perché lì i suoi docenti non possono esserci, il caso è impossibile); nella verifica ogni
+  lezione bloccata deve essere nella sua cella, e se non lo è si dice dove e quale doveva esserci. Nella verifica la
+  regola 9 compare solo se la scuola ha delle lezioni bloccate. È anche nei test delle regole (capitolo 23): in ogni
+  scuola provata si bloccano 8 lezioni dell'orario giusto, e gli orari rovinati che ne spostano una la violano.
+- Nella pagina della scuola, la sezione **Lezioni bloccate**: una riga per lezione bloccata, con la classe, il giorno,
+  l'ora e la lezione (tra quelle della classe: materia, docente, codocente). Cambiando classe la lezione si sceglie
+  di nuovo. Rinominando un docente o una materia il nome cambia anche qui; togliendoli, se ne vanno anche le loro
+  lezioni bloccate. I problemi dei dati dicono se una lezione bloccata non è più una lezione della classe, se il
+  giorno o l'ora non ci sono più, se in una cella ce ne sono due, se di una lezione ne sono bloccate più delle sue ore.
+- Dalla pagina di una prova finita, con un orario valido: **Blocca delle lezioni**. L'orario passa alla vista per
+  classe; ogni clic su una lezione la sceglie (sfondo lilla) o la toglie; **Blocca nella scuola (N)** le aggiunge alle
+  lezioni bloccate della scuola (`/prova/N/blocca`; una già bloccata nella stessa cella si sostituisce). Con
+  «Rifai» la prova nuova le tiene dove sono. Nella vista per classe le lezioni bloccate hanno il bordo lilla.

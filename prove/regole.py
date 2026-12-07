@@ -2,7 +2,7 @@
 """I test delle regole: le regole dell'orario funzionano? Un orario giusto viene accettato, e uno sbagliato rifiutato?
 Lo lancia GitHub insieme ai test sui casi (.github/workflows/test.yml); si puo' lanciare anche a mano.
 
-Le otto regole sono scritte tre volte, in tre modi diversi e senza niente in comune:
+Le regole (le otto di scuola.py, piu' la nona: le lezioni bloccate a mano) sono scritte tre volte, in tre modi diversi e senza niente in comune:
 - nella verifica (orario/verifica.py): il controllo diretto, cella per cella;
 - nei conti di HiGHS (orario/esatto.py): somme che devono stare tra due numeri;
 - nel modello di CP-SAT (orario/cpsat.py): «esattamente uno», «se questo allora quello», tabelle.
@@ -22,7 +22,9 @@ Una regola per cui non si trova nemmeno un orario che viola solo lei non e' stat
 Meta' delle scuole si provano con tutte le regole come obbligo, meta' con quelle che una scuola puo' allentare (le
 ore buche, l'ora di ingresso, l'ora di uscita) come preferenza. Nelle prime il massimo di materie al giorno si abbassa da 4 a
 MATERIE: cosi' la regola stringe, e un orario rovinato la puo' violare (con il massimo di 4 non succederebbe quasi
-mai: pochi docenti hanno piu' di quattro materie).
+mai: pochi docenti hanno piu' di quattro materie). In tutte, dopo aver trovato l'orario giusto, si bloccano a mano
+BLOCCATE lezioni nella cella dove le ha messe quell'orario (che quindi resta giusto): un orario rovinato che ne sposta
+una viola la regola 9.
 
     python3 prove/regole.py --esce regole.json     fa il test e scrive il risultato
     python3 prove/regole.py --riepilogo regole.json   il riepilogo in Markdown; esce con 1 se c'e' un disaccordo
@@ -44,8 +46,9 @@ ROVINATI = 5000         # quanti orari rovinati si fanno da ogni orario giusto (
 PER_REGOLA = 6          # di questi, quanti se ne scelgono per ogni regola tra quelli che violano solo lei
 MATERIE = 2             # nelle scuole provate con tutte le regole fisse: il massimo di materie al giorno
 GIUSTI, MISTI = 6, 12   # e quanti tra quelli rimasti giusti, e tra quelli che violano piu' regole
+BLOCCATE = 8            # quante lezioni si bloccano a mano in ogni scuola (dall'orario giusto)
 NOMI = ('Le ore', 'Una classe per volta', 'A scuola', 'In una classe', 'Le materie', 'La giornata del docente',
-        'La giornata della classe', 'Le aule')
+        'La giornata della classe', 'Le aule', 'Le lezioni bloccate')
 
 
 def rovina(s, orario, caso):
@@ -84,10 +87,10 @@ def giudizio_della_verifica(s, conti, orario):
     except (IndexError, KeyError):
         aule = None
     v = verifica.verifica(s, orario, aule or [0] * len(orario))
-    violate = [i for i, c in enumerate(v['controlli'][:7]) if not c[1]]
+    violate = [i for i, c in enumerate(v['controlli']) if not c[1] and i != 7]
     if aule is None or not v['controlli'][7][1]:
         violate.append(7)
-    return violate, v.get('preferenze', {}).get('costo')
+    return sorted(violate), v.get('preferenze', {}).get('costo')
 
 
 def esegui():
@@ -117,6 +120,11 @@ def esegui():
         if not giusto:
             continue
         r['scuole'] += 1
+        # le lezioni bloccate a mano: alcune celle dell'orario giusto, in classi e ore a caso (regola 9)
+        C, O = len(s['classi']), len(s['ore'])
+        lezioni = [cella for cella, v in enumerate(giusto) if v >= 0]
+        s['bloccate'] = sorted([giusto[cella], cella // C // O, cella // C % O]
+                               for cella in caso.sample(lezioni, min(BLOCCATE, len(lezioni))))
         conti = esatto._Conti(s)
         nome = 'seme %d, %d classi, %s ritardi, regole allentabili: %s' % (seme, classi, 'con' if ritardi else 'senza', modo)
         # gli orari rovinati, giudicati dalla verifica; poi la scelta (vedi in cima, punto 3)

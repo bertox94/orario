@@ -116,6 +116,11 @@ table.orario td.buca, table.orario .cod { color: var(--tenue); }
 table.orario.vista-docenti tbody th { min-width: 104px; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.orario td.non-entrato { background: var(--sfondo); }
 table.orario td.presto { background: var(--avviso-chiaro); }   /* una lezione fuori dalle ore del docente */
+/* le lezioni bloccate a mano hanno il bordo lilla; scegliendo quali bloccare, quelle scelte sono piene di lilla chiaro */
+table.orario td.bloccata { box-shadow: inset 0 0 0 2px var(--lilla); }
+table.orario.scegliendo td:not(.buca) { cursor: pointer; }
+table.orario.scegliendo td:not(.buca):hover { background: var(--riga); }
+table.orario td.da-bloccare, table.orario.scegliendo td.da-bloccare:hover { background: var(--lilla-chiaro); box-shadow: inset 0 0 0 2px var(--lilla); }
 /* i due tasti che scelgono la vista: quello scelto e' pieno */
 button.secondario.scelta-attiva, button.secondario.scelta-attiva:hover { background: var(--lilla); border-color: var(--lilla);
   color: var(--carta); }

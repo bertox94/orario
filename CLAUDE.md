@@ -20,6 +20,7 @@ tutto in Python», e la ricerca in C «toglila da main»). Vedi `LEGGIMI.md` e, 
   più, e i test non girano più sul Raspberry: li esegue solo GitHub, e la pagina cambia i casi che GitHub
   esegue (`prove/casi.json`) e ne mostra i risultati (ramo `test-risultati`). Mostra
   soltanto: i casi e gli orari li fa il programma.
+- Lezioni bloccate a mano (regola 9, 7 dicembre 2026): vedi `DESCRIZIONE.md`, capitolo 25.
 - **Attenzione: il sito fa commit in `main`** (con il token di GitHub che sta sul Raspberry) ogni volta che Alb
   cambia i casi o il tempo dei test dalla pagina: tocca solo `prove/casi.json`. Prima di un commit:
   `git pull --rebase origin main`. Quel file non si riscrive da qui senza chiederlo.
@@ -52,7 +53,7 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
 - `verifica.py` non deve usare niente di `esatto.py` né di `cpsat.py`: è il controllo indipendente.
 - Una regola che cambia va scritta in tutti e due i metodi (`esatto.py` e `cpsat.py`). Qui OR-Tools non si
   installa: CP-SAT vero gira solo sul Raspberry; qui si prova con un finto risolutore.
-- Le regole dell'orario sono otto (elenco in `scuola.py`; fino al 27 novembre 2026 erano scritte come tredici, poi
+- Le regole dell'orario sono otto, più la nona (le lezioni bloccate) quando una scuola ne ha (elenco in `scuola.py`; fino al 27 novembre 2026 erano scritte come tredici, poi
   raggruppate su richiesta di Alb): le ore, una classe per volta, a scuola (ingresso, uscita, giorno libero: dal 27
   novembre 2026 ogni docente ne ha uno, preciso o «qualunque», cioè scelto dal programma), in una classe (3 ore, di seguito), le classi (3 al giorno), la giornata del docente (5 ore; ore
   buche: nessuna fino a 3 ore di lezione, una possibile con 4, una obbligatoria con 5), la giornata della classe (prime ore, dopo la buca),
