@@ -17,7 +17,7 @@ Indice
 7. I comandi
 8. Lo stato (JSON)
 9. Il sito: com'è fatto
-10. La pagina «Prove»
+10. Le prove: l'orario di una scuola in tempo reale
 11. La pagina di una prova
 12. La pagina «Test»
 13. Tutti gli indirizzi del sito
@@ -44,9 +44,10 @@ Dato l'elenco delle lezioni di una scuola (quale docente, o quale coppia di doce
 il **programma** (`orario/`) trova un orario settimanale che rispetta le regole del capitolo 2, oppure dimostra che
 non esiste. Lo cerca con due metodi insieme (capitoli 5 e 20).
 
-Il **sito** (`sito/`) non calcola niente: lancia il programma e ne mostra i risultati. Ha due parti: le **prove** (un
-caso e il suo orario) e i **test su GitHub** (un elenco di casi rifatti tutti insieme, per vedere che cosa cambia
-quando cambia il programma).
+Il **sito** (`sito/`) non calcola niente: lancia il programma e ne mostra i risultati. Ha due parti: le **scuole**
+(i loro dati, scritti a mano o generati a caso, e le **prove**: l'orario di una scuola, fatto mentre si guarda) e i
+**test su GitHub** (un elenco di casi rifatti tutti insieme, per vedere che cosa cambia quando cambia il
+programma).
 
 I casi sono **casuali ma riproducibili**: un caso è identificato da due cose (un seme e il numero di classi) e le
 stesse due danno sempre la stessa scuola. In ogni caso alcuni docenti entrano tardi (i «ritardi»). Fino al 7
@@ -60,8 +61,9 @@ dicembre 2026 i ritardi erano una terza scelta, con o senza; da allora, su richi
 | materia | Quello che si insegna in una lezione. Un docente può insegnare più materie: nella stessa classe sono voci separate. Ogni materia chiede un tipo di aula. |
 | aula | Dove si fa una lezione. Ogni aula ha un tipo (normale, laboratorio, palestra…: un nome qualunque); tutte le aule della scuola sono contate, anche quelle normali. |
 | ora buca | Una cella senza lezione. |
-| ingresso | L'ora (indice, da 0) da cui un docente è a scuola. Prima non può insegnare. Vale per tutti i giorni. |
-| uscita | L'ora (indice) da cui un docente non è più a scuola: insegna solo nelle ore prima. Vale per tutti i giorni. Chi resta fino alla fine ha come uscita il numero delle ore. |
+| ingresso | L'ora (indice, da 0) da cui un docente è a scuola. Prima non può insegnare. Vale per tutti i giorni. Al più tardi la terza ora. |
+| uscita | L'ora (indice) da cui un docente non è più a scuola: insegna solo nelle ore prima. Vale per tutti i giorni. Chi resta fino alla fine ha come uscita il numero delle ore. Al più presto la penultima ora. |
+| preferenza | Una regola che si può non rispettare, ma ogni giornata di docente che non la rispetta «costa»: si cerca l'orario che costa meno (capitoli 22 e 24). Il contrario è una regola **fissa** (un obbligo). |
 | giorno libero | Un giorno in cui il docente non insegna. Ogni docente ne ha uno: un giorno preciso, oppure, quando non è specificato, «uno qualunque» (quale, lo sceglie il programma). |
 | ore obbligatorie | Le prime ore di ogni giorno, che in ogni classe hanno sempre lezione. |
 
@@ -72,13 +74,14 @@ dell'orario sono un secondo elenco, anche lui con un numero per cella: l'aula de
 
 ## 2. La scuola e le regole dell'orario
 
-Una scuola ha: i giorni e le ore (con i loro nomi), le classi, i docenti (ognuno con il suo ingresso), le voci, e il
-numero di ore obbligatorie.
+Una scuola ha: i giorni e le ore (con i loro nomi), le classi, i docenti (ognuno con ingresso, uscita, giorno libero
+e i suoi vincoli), le materie, le aule, le voci, le lezioni bloccate, il numero di ore obbligatorie, e come valgono
+le tre regole che possono essere preferenze (con il loro peso).
 
-Limiti di grandezza: al massimo 7 giorni, 10 ore al giorno, 120 classi, 250 docenti, 4000 voci; nomi lunghi al
-massimo 47 caratteri.
+Limiti di grandezza: al massimo 7 giorni, 10 ore al giorno, 120 classi, 250 docenti, 4000 voci, 60 materie, 300
+aule; nomi lunghi al massimo 47 byte (in UTF-8: 47 caratteri senza accenti).
 
-Le voci sono tenute in ordine di classe (poi di docente, poi di codocente); in una coppia il docente con l'indice
+Le voci sono tenute in ordine di classe (poi di docente, di codocente e di materia); in una coppia il docente con l'indice
 più basso viene per primo, così la stessa coppia nella stessa classe è sempre la stessa voce.
 
 Le regole di un orario valido:
@@ -87,7 +90,9 @@ Le regole di un orario valido:
 2. **Una classe per volta.** Un docente è in una sola classe per volta.
 3. **A scuola.** Un docente insegna solo quando è a scuola: non prima della sua ora di ingresso, non dalla sua ora
    di uscita in poi, non nel suo giorno libero. Ogni docente ha un giorno libero (dal 27 novembre 2026, richiesta di Alb): chi
-   non ne ha uno preciso ha almeno un giorno senza lezioni, uno qualunque.
+   non ne ha uno preciso ha almeno un giorno senza lezioni, uno qualunque. L'ingresso e l'uscita possono essere, se
+   non si dice altro, **preferenze**, e per un singolo docente un vincolo (capitolo 24); il giorno libero è sempre
+   fisso.
 4. **In una classe.** In una classe, in un giorno, un docente fa al massimo **3** ore (`ORE_DI_SEGUITO`), e le fa
    di seguito, senza buchi. Si contano insieme tutte le sue voci lì: da solo, in coppia, di tutte le sue materie.
 5. **Le materie.** In un giorno un docente insegna al massimo **4** materie diverse (`MATERIE_AL_GIORNO`), in tutte
@@ -121,13 +126,15 @@ Una scuola, nel programma e nello stato, è scritta così:
  "ore_di_seguito": 3, "materie_al_giorno": 4, "buche_al_giorno": 1, "ore_per_una_buca": 4, "tetto_buche": 2,
  "ore_buche": "preferenza" | "obbligo", "entrata": "preferenza" | "obbligo", "uscita": "preferenza" | "obbligo",
  "lezioni_al_giorno": 5,
- "docenti": [[nome, ingresso, uscita, giorno libero], ...],
+ "pesi": {"ore_buche": 1, "entrata": 1, "uscita": 1},
+ "docenti": [[nome, ingresso, uscita, giorno libero, vincoli], ...],
  "materie": [[nome, tipo di aula], ...], "aule": [[nome, tipo], ...],
  "voci": [[classe, docente, codocente o -1, ore, materia], ...],
  "bloccate": [[voce, giorno, ora], ...]}
 ```
 
-Il giorno libero è il numero di un giorno, o −2 (uno qualunque). Classi, docenti, materie e aule sono
+Il giorno libero è il numero di un giorno, o −2 (uno qualunque). I vincoli: 0, oppure 1 (l'ingresso è un obbligo
+per lui), 2 (l'uscita), 3 (tutti e due): capitolo 24. I pesi vanno da 1 a 5. Classi, docenti, materie e aule sono
 numerati nell'ordine in cui compaiono nel file del caso. Le voci sono in ordine
 di classe, poi di docente, di codocente e di materia.
 
@@ -172,8 +179,10 @@ lezione	C01	2	Scienze	Sirius	Zelda
   GIORNO e ORA sono nomi. La lezione ci deve essere (anche scritta dopo); una cella ha al massimo una lezione
   bloccata; di una lezione non se ne bloccano più delle sue ore.
 
-Il file è rifiutato (con la riga dell'errore) se una riga non si capisce o supera i limiti, se mancano giorni, ore
-o lezioni, o se per una materia usata in una lezione non c'è nessuna aula del suo tipo.
+Il file è rifiutato (con la riga dell'errore, quando c'è) se una riga non si capisce o supera i limiti; se mancano
+giorni, ore o lezioni; se un ingresso non è un'ora della giornata o è dopo la terza ora; se un'uscita non viene dopo
+l'ingresso, è oltre la fine o è prima della penultima ora; se un giorno libero non è un giorno; se per una materia
+usata in una lezione non c'è nessuna aula del suo tipo; se una lezione bloccata non va (capitolo 25).
 
 ## 4. Il generatore dei casi casuali
 
@@ -216,8 +225,9 @@ ordine di indice, se è tra quelli: `ingresso = tra(1, 2)` (la seconda o la terz
 stanno in `(6 − ingresso) × 6`. Per i ritardi un caso può non avere nessun orario.
 
 **Che cosa si scrive.** Una riga di commento con seme e classi (`# seme S, K classi, con ritardi`: le ultime due parole
-restano da quando i ritardi erano una scelta, così il testo dei casi e la sua impronta non cambiano); giorni, ore, obbligatorie; i docenti in
-ordine di indice con il loro ingresso; poi, classe per classe, le lezioni nell'ordine mescolato: per ognuna una riga
+restano da quando i ritardi erano una scelta, così il testo dei casi e la sua impronta non cambiano); giorni, ore,
+obbligatorie; le materie e le aule (qui sotto); i docenti in ordine di indice, ognuno con ingresso, uscita e giorno
+libero (qui sotto); poi, classe per classe, le lezioni nell'ordine mescolato: per ognuna una riga
 con le ore da solo (`ore − insieme`, se sono più di 0) e una riga con le ore in coppia (`insieme`, se ci sono).
 
 **Le materie e le aule** si aggiungono sopra al caso, con una serie di numeri casuali a parte (stesso generatore,
@@ -285,9 +295,11 @@ dimostra che non esiste.
 | 6. La giornata del docente | **al massimo 5 ore di lezione**: per ogni docente e giorno: la somma delle x delle sue voci è al massimo 5 (per chi ha un giorno libero qualunque, più `5 × f`: vedi la regola 3). **Le ore buche**, tre richieste, per ogni docente e giorno. *Mai più di 1*: per ogni coppia di ore a < b con in mezzo più di 1 ora: `(lezioni in mezzo) ≥ (ore in mezzo − 1) × (lezione in a + lezione in b − 1)`. *Un buco solo con almeno 4 lezioni*: per ogni coppia a < b con almeno un'ora in mezzo: `(lezioni nelle ore fuori da a…b) + 3 × (lezioni in mezzo) ≥ 2 × (lezione in a + lezione in b − 1)`, cioè: se ha lezione in a e in b e in mezzo nessuna, quel giorno deve averne almeno altre due. *Con 5 ore la pausa*: in 5 ore di seguito le lezioni sono al massimo 4. «Lezione in h» è la somma delle x delle voci del docente in quell'ora. Con 6 ore sono 18 righe per docente e giorno; non servono incognite in più. Controllato su tutte le giornate possibili (da 4 a 8 ore): le righe accettano esattamente quelle consentite. |
 | 7. La giornata della classe | **le prime ore hanno lezione**: b ha massimo 0 nelle ore obbligatorie. **Dopo la buca solo buche**: `b[h + 1] ≥ b[h]` |
 | 8. Le aule | per ogni tipo di aula e ogni ora: la somma delle x delle voci che chiedono quel tipo è al massimo il numero delle aule di quel tipo. Si scrive solo se le classi che hanno voci di quel tipo sono più delle aule. |
+| 9. Le lezioni bloccate | per ogni lezione bloccata: la x della sua voce nella sua cella vale 1 (capitolo 25) |
 
-Non c'è niente da rendere massimo o minimo: si cerca una risposta qualunque che rispetti tutto. Dalla risposta
-all'orario: in ogni cella la voce la cui x vale 1, altrimenti l'ora buca.
+Con le sole regole fisse non c'è niente da rendere massimo o minimo: si cerca una risposta qualunque che rispetti
+tutto. Con delle preferenze c'è anche un costo da rendere minimo, con un'incognita «pagata» per ogni giornata che può
+non rispettarle (capitoli 22 e 24). Dalla risposta all'orario: in ogni cella la voce la cui x vale 1, altrimenti l'ora buca.
 
 **I passaggi**, nell'ordine (`orario/esatto.py`, uno per funzione): si dà un posto a ogni incognita (prima le x, poi
 le b, le c e le f); si scrive una riga per ogni regola; si segnano le incognite che devono valere 0 (regole 3 e
@@ -312,8 +324,9 @@ altrimenti va nella «sua» (tra le aule di quel tipo, quella con il numero dell
 sono meno delle classi), se è libera; altrimenti nella prima libera. Prima si sistemano tutte le classi che restano
 dove erano, poi quelle che trovano libera la loro, poi le altre.
 
-**In due tempi.** Le ore buche dei docenti (regola 6) rendono più lento dimostrare che un caso è impossibile. Per
-questo il programma chiede due volte: prima **senza le ore buche dei docenti**: se già così un orario non esiste,
+**In due tempi** (per una scuola senza preferenze; con delle preferenze i passi sono quelli del capitolo 24). Le ore
+buche dei docenti (regola 6) rendono più lento dimostrare che un caso è impossibile. Per questo il programma chiede
+due volte: prima **senza le ore buche dei docenti**: se già così un orario non esiste,
 non esiste nemmeno con una richiesta in più, ed è la risposta; se l'orario trovato le rispetta per caso, è la
 risposta. Altrimenti chiede da capo **con tutte le regole**, nel tempo che resta.
 
@@ -326,10 +339,10 @@ HiGHS:
 | al massimo 2 al giorno | 328 | 148 | 4 |
 | al massimo 1 al giorno | 316 | 148 | 16 |
 | al massimo 1 al giorno, obbligatoria con 5 ore di lezione | 290 | 151 | 39 |
+| nessuna con meno di 4 ore di lezione, al massimo 1 con 4 o 5 (provata il 27 novembre) | 277 | 148 | 55 |
 
 La regola di adesso (nessuna fino a 3 ore, una possibile con 4, obbligatoria con 5) non è stata misurata qui: i
 numeri li danno i test su GitHub (capitolo 21), con tutti e due i metodi.
-| nessuna con meno di 4 ore di lezione, al massimo 1 con 4 o 5 (provata il 27 novembre) | 277 | 148 | 55 |
 
 Con i due metodi insieme (capitolo 20) i casi al limite sono meno: inciampano su casi diversi. Per la versione più
 stretta sono state provate altre scritture (un'incognita per ogni giornata consentita; le incognite «ha già
@@ -362,24 +375,26 @@ limite: 33 hanno un orario, 4 sono impossibili. Ogni suo orario passa la verific
 secondi, massimo 19; un caso da 60 classi circa 1 secondo. Il tempo cambia molto da un caso all'altro, e anche con
 l'ordine in cui sono scritti i conti.
 
-**Che cosa non dà.** Non spiega perché un caso è impossibile, e non c'è un percorso da rivedere passo per passo.
+**Che cosa non dà.** Non c'è un percorso da rivedere passo per passo. Perché un caso è impossibile lo cerca a parte,
+con altre domande allo stesso risolutore (`esatto.spiega`, capitolo 26).
 
 ## 6. La verifica dell'orario trovato
 
 Quando il programma trova un orario lo ricontrolla subito una parte che **non usa niente del metodo**: legge solo la
 scuola e le celle, e controlla da capo le otto regole del capitolo 2 (nove se la scuola ha lezioni bloccate). Per ogni regola dice se è rispettata e, se no,
-il primo punto in cui non lo è (per esempio «Ven 10: Zelda e' in C01 e in C03»). Nello stato finisce sotto
+il primo punto in cui non lo è (per esempio «Ven 10: Zelda è in C01 e in C03»). Nello stato finisce sotto
 `verifica`; il sito la mostra in un riquadro. Un orario che non passa la verifica è un errore del programma, e nei
 test su GitHub è un allarme.
 
 Come guarda: un giorno alla volta, e dentro il giorno un'ora alla volta e una classe alla volta. Quello che riguarda
 una cella (prime ore, ora buca, ingresso e uscita, giorno libero preciso, una classe per volta, voce della classe
 giusta, l'aula) si controlla lì; quello che riguarda la giornata di un docente (le ore in una classe e se sono di
-seguito, le classi, le ore di lezione, le ore buche) alla fine di ogni giorno; il giorno libero qualunque e le ore di
+seguito, le materie, le ore di lezione, le ore buche) alla fine di ogni giorno; il giorno libero qualunque e le ore di
 ogni voce alla fine.
 
-Le regole compaiono nel risultato nell'ordine del capitolo 2, da 1 a 8. Di una regola che chiede più cose si scrive
-il primo punto, qualunque delle sue richieste riguardi.
+Le regole compaiono nel risultato nell'ordine del capitolo 2, da 1 a 8 (e la 9 se la scuola ha lezioni bloccate). Di
+una regola che chiede più cose si scrive il primo punto, qualunque delle sue richieste riguardi. Con delle preferenze,
+quelle non rendono l'orario non valido: la verifica le conta a parte, in `preferenze` (capitolo 24).
 
 La verifica è la stessa che c'era nel programma in C: le due sono state confrontate su 372 orari, 10 validi e 362
 rovinati apposta in vari modi, e danno lo stesso risultato regola per regola, con le stesse frasi.
@@ -472,8 +487,8 @@ alle scuole, e un caso casuale si prova creando una scuola generata a caso: capi
   non hanno problemi si scrive il caso, si lancia il programma con 300 secondi, e si passa alla pagina della prova.
   Il numero di una prova è il più alto esistente più uno.
 - In fondo alla pagina della scuola, **Gli orari fatti**: le sue prove dalla più recente, con numero (collegamento),
-  quando è partita, esito (etichetta colorata; «non valido» se l'orario non passa la verifica; le giornate fuori
-  dalla preferenza sulle ore buche), il tempo del primo orario, e «Elimina» (chiede conferma; non per la prova che
+  quando è partita, esito (etichetta colorata; «non valido» se l'orario non passa la verifica; le giornate di docente
+  fuori dalle preferenze), il tempo del primo orario, e «Elimina» (chiede conferma; non per la prova che
   gira).
 - Nell'elenco delle scuole, la colonna **Ultimo orario**: l'esito dell'ultima prova, che porta alla sua pagina.
 - Eliminare una scuola elimina anche le sue prove.
@@ -504,9 +519,11 @@ Dall'alto in basso.
   tempo e quando è partita.
 - I tasti: **Ferma** (solo mentre gira) e **Rifai** (una prova nuova con i dati che la scuola ha adesso).
 - Un messaggio quando un orario non c'è: «Un orario non esiste: il programma lo dimostra…» per «impossibile»; che
-  non si sa, per «limite di tempo»; che cosa è successo, per «fermata» e «interrotta».
-- Il riquadro della **verifica**, quando l'orario c'è: «verificato» o «non valido», e le otto regole con ✓ o ✗ e, per
-  quelle non rispettate, dove.
+  non si sa, per «limite di tempo»; che cosa è successo, per «fermata» e «interrotta». Con «impossibile», sotto,
+  **che cosa lo rende impossibile** (capitolo 26).
+- Il riquadro della **verifica**, quando l'orario c'è: «verificato» o «non valido», le regole fisse (otto, nove con
+  lezioni bloccate) con ✓ o ✗ e, per quelle non rispettate, dove; e le preferenze, con quante giornate non le
+  rispettano (capitoli 22 e 24).
 - **L'orario**, con due tasti per scegliere come guardarlo (lo stesso orario; si parte da «Per classe»):
   - **Per classe**: una riga per classe. In una cella tre righe: la materia; chi la insegna (in due: docente e
     codocente, separati da una virgola); più chiara, l'aula. «–» per l'ora buca.
@@ -543,7 +560,7 @@ i test delle regole (capitolo 23) e i casi. (`sito/test.py`, `sito/github.py`.)
   orario che ha più o meno giornate fuori dalla preferenza: seme, classi, prima, adesso (verde se è
   migliorato, rosso se è peggiorato). Si vedono dalla seconda esecuzione. Non c'è più la «presa visione»: il
   confronto è sempre con la volta prima.
-- **I test.** Una sola tabella: in cima i dieci test delle regole (capitolo 23), trattati come gli altri (il nome,
+- **I test.** Una sola tabella: in cima gli undici test delle regole (capitolo 23), trattati come gli altri (il nome,
   l'esito «superato» o «fallito», per ogni metodo in quanti orari è d'accordo con la verifica, e il confronto con la
   volta prima); sotto i casi. Un modulo per aggiungere casi: semi da… a…, classi da… a…; al massimo
   2000 per volta; quelli che ci sono già non si ripetono. «Togli i casi scelti», con le caselle. La tabella: seme,
@@ -645,6 +662,8 @@ Dopo ogni modifica al programma:
    non solo sui 53.
 4. Se si tocca `verifica.py`: deve continuare a riconoscere gli orari rovinati (scambiare due celle, mettere una
    buca, una voce di un'altra classe…), regola per regola.
+5. Se cambia una regola: va scritta nei due metodi (`esatto.py` e `cpsat.py`) e nella verifica, e `python3
+   prove/regole.py` (capitolo 23) non deve trovare disaccordi.
 
 ## 16. Installazione e avvio
 
@@ -658,7 +677,7 @@ python3 -m sito avvia --porta 8000                  # solo su questo computer
 python3 -m sito avvia --host 0.0.0.0 --porta 8000   # visibile da tutta la rete locale (Raspberry)
 ```
 
-A mano, senza il sito: `python3 -m orario genera 10 3 1 > caso.txt`, poi `python3 -m orario risolvi caso.txt`.
+A mano, senza il sito: `python3 -m orario genera 10 3 > caso.txt`, poi `python3 -m orario risolvi caso.txt`.
 
 Sul Raspberry (`raspberry@192.168.1.5`, servizio `orario-sito`, repository in `~/orario`, ambiente Python in
 `~/orario-venv`), per aggiornare:
@@ -690,7 +709,7 @@ sito/app.py                      le pagine e gli indirizzi
 sito/prove.py                    le prove: l'orario di una scuola in tempo reale
 sito/notte.py                    le scuole di cui fare l'orario di notte, con più tempo
 sito/scuole.py                   le scuole scritte a mano
-sito/test.py                 i test su GitHub: i casi e i risultati di GitHub
+sito/test.py                     i test su GitHub: i casi e i risultati di GitHub
 sito/github.py                   leggere e scrivere su GitHub il file dei casi, leggere i risultati
 sito/programma.py                generare un caso e lanciare il programma
 sito/archivio.py                 dove stanno scuole, prove e notte: il database Postgres, o i file JSON
@@ -698,10 +717,10 @@ sito/templates/                  base, scuole, scuola, prova, stampa, test, erro
 sito/requirements.txt            i pacchetti Python del sito e del programma (pip install -r)
 sito/static/stile.css            lo stile
 prove/prova.py, attesi.json      la prova automatica
-prove/casi.py                i test su GitHub (li lancia GitHub)
-prove/casi.json              i casi dei test su GitHub e i secondi per caso (li cambia il sito)
+prove/casi.py                    i test su GitHub (li lancia GitHub)
+prove/casi.json                  i casi dei test su GitHub e i secondi per caso (li cambia il sito)
 prove/regole.py                  i test delle regole: orari giusti e rovinati, giudicati in tre modi (capitolo 23)
-.github/workflows/test.yml   quando e come GitHub li lancia
+.github/workflows/test.yml       quando e come GitHub li lancia
 LEGGIMI.md                       la presentazione breve
 DESCRIZIONE.md                   questo documento
 CLAUDE.md                        le regole di lavoro su questo repository
@@ -739,12 +758,14 @@ nomi scritti per esteso:
 ```
 {"giorni": [nomi], "ore": [nomi], "obbligatorie": N,
  "materie": [[nome, tipo di aula], ...], "aule": [[nome, tipo], ...],
- "docenti": [[nome, ingresso, uscita, giorno libero], ...],
+ "ore_buche", "entrata", "uscita": "preferenza" | "obbligo", "pesi": {...},   come nel capitolo 2
+ "docenti": [[nome, ingresso, uscita, giorno libero, vincoli], ...],
  "lezioni": [[classe, materia, docente, codocente o "", ore], ...],
  "bloccate": [[classe, giorno, ora, materia, docente, codocente o ""], ...]}
 ```
 
-Ingresso e uscita sono indici di ore; il giorno libero è il nome di un giorno o `qualunque`. Le classi non
+Ingresso e uscita sono indici di ore; il giorno libero è il nome di un giorno o `qualunque`; i vincoli sono scritti
+come nel file del caso (`""`, `entrata`, `uscita`, `entrata+uscita`). Le classi non
 hanno un elenco: sono quelle che compaiono nelle lezioni.
 
 **Una scuola a caso passa i controlli immediati** (dal 7 dicembre 2026, richiesta di Alb; prima, dal 30 novembre, il
@@ -772,8 +793,9 @@ casuale (seme e classi: i suoi dati diventano quelli della scuola). Sotto, le sc
 («Modifiche non salvate.», «Salvato.»). Sotto, se i dati hanno problemi, il loro elenco. Poi cinque tasti che
 scelgono la sezione, una alla volta (si parte da «Docenti»):
 
-- **Docenti**: una riga per docente: nome; «Entra» (dalle…, una scelta per ora); «Esce» (dopo le…, oppure «alla
-  fine»); «Giorno libero» (uno qualunque, o un giorno: ogni docente ne ha uno); le sue ore di lezione, contate dalle lezioni. Se le
+- **Docenti**: una riga per docente: nome; «Entra» (dalle…, fino alla terza ora) e, se entra dopo la prima, la casella
+  «è un vincolo»; «Esce» (dopo le…, dalla penultima ora, oppure «alla fine») e, se esce prima della fine, «è un
+  vincolo» (capitolo 24); «Giorno libero» (uno qualunque, o un giorno: ogni docente ne ha uno); le sue ore di lezione, contate dalle lezioni. Se le
   ore sono più di quelle che può fare, `min(uscita − ingresso, 5) × (giorni − 1)`, si vedono come «22 su 20».
 - **Lezioni**: in cima la scelta della classe (o tutte) e le ore della classe scelta, con un avviso se non stanno tra
   `prime ore × giorni` e `ore × giorni`. Una riga per lezione: classe (un campo: scrivendo un nome nuovo nasce una
@@ -782,8 +804,9 @@ scelgono la sezione, una alla volta (si parte da «Docenti»):
   scritti e i tre soliti (normale, laboratorio, palestra).
 - **Settimana**: i giorni e le ore, con i nomi separati da virgole, e le prime ore con lezione.
 - **Regole** (29 novembre 2026, richiesta di Alb): le regole che l'orario di questa scuola deve rispettare, scritte
-  in parole con i suoi numeri, in due elenchi: le **regole fisse** e le **preferenze**. Sotto, la scelta di come vale
-  la regola sulle ore buche dei docenti (una preferenza / una regola fissa): cambiandola, la regola passa da un
+  in parole con i suoi numeri, in due elenchi: le **regole fisse** e le **preferenze**. Sotto, «Fissa o
+  preferenza»: per l'ora di entrata, l'ora di uscita e le ore buche dei docenti la scelta «una preferenza / una
+  regola fissa» e, per una preferenza, il suo peso da 1 a 5 (capitolo 24); cambiando la scelta la regola passa da un
   elenco all'altro. Qui non si modifica altro.
 
 Ogni sezione ha «Aggiungi…» in fondo e «Togli» su ogni riga. Cambiare il nome di un docente o di una materia lo
@@ -795,9 +818,10 @@ l'orario» prima salva, e fa partire una prova solo se non ci sono problemi. Las
 salvate il browser chiede conferma.
 
 **I problemi** (al massimo 30 per volta), con parole: manca un giorno o un'ora; un nome vuoto o ripetuto; una
-materia che chiede un tipo di aula che non c'è; l'uscita non dopo l'entrata; un giorno libero che non è un giorno;
-una lezione senza classe, materia o docente, con il codocente uguale al docente, o con meno di un'ora; nessuna
-lezione. Se di questi non ce n'è nessuno il programma prova a leggere il caso (capitolo 3), e l'eventuale rifiuto
+materia che chiede un tipo di aula che non c'è; l'uscita non dopo l'entrata; un'entrata dopo la terza ora o
+un'uscita prima della penultima; un giorno libero che non è un giorno; una lezione senza classe, materia o docente,
+con il codocente uguale al docente, o con meno di un'ora; nessuna lezione; una lezione bloccata che non va (capitolo
+25). Se di questi non ce n'è nessuno il programma prova a leggere il caso (capitolo 3), e l'eventuale rifiuto
 (i limiti di grandezza) è l'ultimo problema.
 
 **Dall'elenco all'orario**: i dati si scrivono come file di un caso (capitolo 3) e parte una prova come le altre
@@ -810,7 +834,7 @@ Dal 27 novembre 2026 (richiesta di Alb) l'orario lo cercano due metodi, nello st
 - **HiGHS** (`orario/esatto.py`, capitolo 5): fa i conti su tutta la settimana insieme.
 - **CP-SAT** (`orario/cpsat.py`), il risolutore di OR-Tools: è una ricerca che fissa delle scelte, ne tira le
   conseguenze e, quando arriva a una contraddizione, ricava quali poche scelte l'hanno causata e non le rifà più
-  insieme. Le regole sono le stesse otto, scritte in modo più diretto: «esattamente uno» (la cella), «al massimo
+  insieme. Le regole sono le stesse (otto, nove con lezioni bloccate), scritte in modo più diretto: «esattamente uno» (la cella), «al massimo
   uno» (il docente in un'ora), «se questo allora quello» (dopo la buca), e la giornata del docente come **tabella**:
   l'elenco delle giornate consentite (con 6 ore: al massimo 5 lezioni; nessuna ora buca fino a 3 lezioni, al massimo una con 4, la pausa con 5), e la sua deve essere una di
   quelle. Le incognite che non possono valere 1 (prima dell'ingresso, dopo l'uscita, nel giorno libero preciso, l'ora
@@ -828,10 +852,13 @@ l'altro, e ogni orario passa la verifica.
 risposta certa («trovato» o «impossibile») e il caso è deciso; l'altro continua fino alla sua risposta o al suo
 tempo, così di ogni caso si vede sempre come sono andati tutti e due. Con `--stato FILE` lo stato si riscrive a ogni
 risposta: la prima si vede subito, e `in_corso` resta 1 finché non hanno finito entrambi. Ogni orario trovato si
-ricontrolla con la verifica, di chiunque sia; nello stato va il primo.
+ricontrolla con la verifica, di chiunque sia; nello stato va il primo valido (con delle preferenze, poi, ogni
+orario valido che costa meno: capitolo 22).
 
 Per ogni metodo nello stato: `esito` («in corso», «trovato», «impossibile», «limite di tempo», «non installato» se
-manca il suo pacchetto, «errore: …»), `secondi` (da quando sono partiti), `verificato` (se ha trovato un orario).
+manca il suo pacchetto, «fermato» se l'altro aveva già l'orario migliore possibile, «errore: …»), `secondi` (da
+quando sono partiti), `verificato` (se ha trovato un orario) e, con delle preferenze, `costo`, `ottimo` e
+`partito_da` (capitoli 22 e 24).
 
 **L'esito del caso**: «trovato» se uno ha trovato; «impossibile» se uno lo ha dimostrato; «limite di tempo» se
 nessuno ha risposto; **«contraddizione»** se uno ha trovato un orario valido e l'altro dice che non esiste: uno dei
@@ -935,7 +962,7 @@ arriva a costo zero, e di cui nessuno dimostra il minimo, usa tutto il tempo.
 - *Test*: accanto a «trovato» e a ogni metodo il costo, con ★ se è il minimo; in alto, in quanti casi ha
   l'orario migliore l'uno, l'altro, o sono pari. Il costo non entra nei cambiamenti: cambia da una volta all'altra.
 - *Pagina dei dati di una scuola*, sezione «Regole»: l'elenco delle regole fisse e delle preferenze, e la scelta
-  «La regola sulle ore buche dei docenti è: una preferenza / una regola fissa».
+  «una preferenza / una regola fissa» (dal 30 novembre anche per entrata e uscita, con i pesi: capitolo 24).
 
 **Sui tempi.** HiGHS, a rendere minimo un costo, è lento (per questo non lo fa più, se CP-SAT c'è): le misure
 sono nel capitolo 24.
@@ -950,7 +977,7 @@ l'orario intermedio, con il finto OR-Tools; le pagine nel browser.
 sbagliato rifiutato. Li fa `prove/regole.py`, su GitHub insieme ai casi (capitolo 21); il risultato si legge nella
 pagina «Test» del sito (capitolo 12) e nel riepilogo dell'esecuzione.
 
-**L'idea.** Le otto regole sono scritte tre volte, in tre modi che non hanno niente in comune: nella verifica
+**L'idea.** Le regole (otto, e la nona sulle lezioni bloccate) sono scritte tre volte, in tre modi che non hanno niente in comune: nella verifica
 (`verifica.py`: il controllo diretto, cella per cella), nei conti di HiGHS (`esatto.py`: somme tra due numeri) e nel
 modello di CP-SAT (`cpsat.py`: «esattamente uno», implicazioni, tabelle). Se una delle tre scritture fosse sbagliata
 (una regola dimenticata, o troppo stretta), le altre due non sarebbero d'accordo con lei. Il test cerca quel
@@ -977,8 +1004,8 @@ buche come obbligo, cioè con tutte le regole fisse, le altre come preferenza):
 **Gli allarmi**: un disaccordo, oppure una regola per cui non si è trovato nemmeno un orario che viola solo lei
 (non è stata messa alla prova). L'esecuzione risulta fallita.
 
-**Nella pagina** sono dieci test come gli altri, senza una sezione a parte (richiesta di Alb): «un orario giusto è
-accettato», «rifiutato chi viola …» per ognuna delle otto regole, «stesso conto della preferenza». Un test è
+**Nella pagina** sono undici test come gli altri, senza una sezione a parte (richiesta di Alb): «un orario giusto è
+accettato», «rifiutato chi viola …» per ognuna delle nove regole, «stesso conto della preferenza». Un test è
 «superato» se ogni metodo è d'accordo con la verifica su tutti i suoi orari (e, per una regola, se c'è almeno un
 orario che viola solo lei).
 
@@ -1018,9 +1045,9 @@ dopo la prima ora, o esce prima della fine). Nel file del caso è un campo in pi
 (`entrata`, `uscita` o `entrata+uscita`); nella scuola il quinto elemento del docente (`ENTRATA_FISSA` = 1,
 `USCITA_FISSA` = 2, sommati). `scuola.fissa(scuola, regola, t)` dice se per quel docente è un obbligo. Per lui la
 verifica la controlla tra le regole fisse, e non entra nel costo. Si cerca l'orario che costa meno; a costo zero rispetta
-anche tutte le preferenze. Tutto il resto del capitolo 22 (i tre tempi di HiGHS, la staffetta, «ottimo», le pagine)
-vale per il costo così contato: HiGHS cerca prima un orario con le sole regole fisse, poi con tutte come obbligo, poi
-quello che costa meno; CP-SAT ha un'incognita «pagata» per docente e giorno per ogni preferenza.
+anche tutte le preferenze. Tutto il resto del capitolo 22 (la staffetta, «ottimo», le pagine) vale per il costo così
+contato; come lo cercano i due metodi è in «I ruoli dei due metodi», qui sotto. CP-SAT ha un'incognita «pagata» per
+docente e giorno per ogni preferenza.
 
 **La staffetta, completata** (30 novembre 2026, richiesta di Alb). Due cose in più rispetto al capitolo 22:
 - ogni orario di HiGHS che costa meno di quello che CP-SAT ha in mano gli viene passato, non solo il primo: CP-SAT
@@ -1040,7 +1067,7 @@ scendere), e che CP-SAT fatica a trovare il primo orario ma lo migliora bene, me
    gruppo: se l'orario esiste il gruppo entra, se no si divide a metà e si riprova con le due metà. Il primo gruppo
    sono tutti: se va bene l'orario rispetta tutto. Funziona perché togliere un obbligo non rende mai impossibile un
    orario; non dà per forza l'insieme più grande, quindi prima vengono i docenti che hanno meno giornate fuori. Una
-   domanda senza risposta in 4 secondi vale un no. Ogni orario migliore va subito a CP-SAT (la staffetta);
+   domanda senza risposta nel suo tempo (un trentesimo del tempo della prova, almeno 4 secondi) vale un no. Ogni orario migliore va subito a CP-SAT (la staffetta);
 3. **CP-SAT chiude**, con tutti i processori (fino a 4): riparte dagli orari di HiGHS e li migliora per il tempo che
    resta. HiGHS, finite le domande, si ferma. Se CP-SAT non è installato, HiGHS continua con la sua minimizzazione.
 
@@ -1048,8 +1075,9 @@ Misurato qui con il solo HiGHS su 50 casi con ritardi (25 secondi): il primo ora
 fuori, dopo le domande 30 (14 casi a zero); con l'ordine «prima chi ha meno giornate fuori» due casi provati scendono
 da 54 a 11 e da 93 a 10. Quanto ne ricava CP-SAT lo misurano i test su GitHub.
 
-**La verifica** dà in `preferenze`: `fuori` (il costo), `giornate`, ed `elenco`, una voce per preferenza con la
-regola in parole, quante giornate non la rispettano e le prime 30. La pagina della prova mostra una riga per
+**La verifica** dà in `preferenze`: `fuori` (quante giornate non rispettano una preferenza), `costo` (le stesse,
+pesate), `giornate` (su quante giornate di lezione), ed `elenco`, una voce per preferenza con la regola in parole, il
+peso, quante giornate non la rispettano e le prime 30. La pagina della prova mostra una riga per
 preferenza.
 
 **L'entrata al più tardi alla terza ora** (30 novembre 2026, richiesta di Alb). Un docente entra al più tardi alla
@@ -1072,8 +1100,8 @@ gialle. Lo stesso vale per l'ora di uscita (chiesta da Alb subito dopo): come pr
 lezione anche dopo, e costa allo stesso modo. Il giorno libero resta fisso. Nei conti di HiGHS e nel modello di CP-SAT c'è un'incognita
 «pagata» per docente e giorno, che vale 1 se quel giorno ha una lezione prima della sua entrata (e un'altra per
 l'uscita). Per una scuola vera
-in cui l'ora di entrata è un vincolo (un docente che arriva da un'altra scuola) si sceglie «una regola fissa». La
-scelta vale per tutti i docenti della scuola insieme.
+in cui l'ora di entrata è un vincolo per tutti si sceglie «una regola fissa», che vale per tutti i docenti della
+scuola insieme; per un solo docente (uno che arriva da un'altra scuola) basta «è un vincolo» (qui sopra).
 
 HiGHS, a ridurre questo costo, è lento (seme 1, 5 classi, con ritardi: 63 giornate fuori dopo 20 secondi): il primo
 orario lo fa senza guardare l'entrata. Quanto lo migliora CP-SAT lo misurano i test su GitHub.
