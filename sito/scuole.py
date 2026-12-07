@@ -1,6 +1,6 @@
 """Le scuole scritte a mano: i dati di una scuola vera, inseriti dalla pagina, da cui far fare l'orario.
 
-Ogni scuola sta in lavoro/scuole/<numero>.json: {"numero", "nome", "modificata", "dati"}. I dati sono quelli che la
+Ogni scuola sta nell'archivio (archivio.py: il database, o i file): {"numero", "nome", "modificata", "dati"}. I dati sono quelli che la
 pagina mostra e modifica, con i nomi scritti per esteso (non i numeri che usa il programma):
 
     {"giorni": [nomi], "ore": [nomi], "obbligatorie": N,
@@ -24,7 +24,6 @@ Il percorso:
 3. problemi(): quello che ancora non va nei dati, detto con parole (la pagina lo mostra dopo ogni salvataggio);
 4. testo(): i dati come file di un caso (orario/scuola.py), per il programma. Solo se non ci sono problemi.
 """
-import os
 import time
 
 from orario import scuola as _scuola
@@ -34,10 +33,6 @@ from . import archivio
 GIORNI, ORE, OBBLIGATORIE = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'], ['08', '09', '10', '11', '12', '13'], 5
 PESI = {voce: 1 for voce in _scuola.ALLENTABILI}   # i pesi delle preferenze, se non si scelgono
 VINCOLI = ('', 'entrata', 'uscita', 'entrata+uscita')   # i vincoli di un docente, come si scrivono (indice: scuola.py)
-
-
-def _file(numero):
-    return archivio.percorso('scuole', '%d.json' % numero)
 
 
 def vuota():
@@ -202,27 +197,30 @@ def testo(dati):
 
 def scuola(numero):
     """Una scuola ({"numero", "nome", "modificata", "dati"}), o None se non c'e'."""
-    s = archivio.leggi(_file(numero))
-    if s:
-        # una scuola salvata quando un docente poteva non avere il giorno libero: «nessuno» diventa «qualunque»
-        for docente in s['dati']['docenti']:
-            if docente[3] == 'nessuno':
-                docente[3] = 'qualunque'
-            if len(docente) < 5:   # (salvata prima che ci fossero i vincoli dei docenti)
-                docente.append('')
-        s['dati'].setdefault('pesi', dict(PESI))
-        s['dati'].setdefault('bloccate', [])   # (salvata prima che ci fossero le lezioni bloccate)
+    s = archivio.db().scuola(numero)
+    return _aggiornata(s) if s else None
+
+
+def _aggiornata(s):
+    """Una scuola salvata con una versione di prima del sito, con i dati come sono adesso."""
+    for docente in s['dati']['docenti']:
+        if docente[3] == 'nessuno':   # (quando un docente poteva non avere il giorno libero: diventa «qualunque»)
+            docente[3] = 'qualunque'
+        if len(docente) < 5:   # (salvata prima che ci fossero i vincoli dei docenti)
+            docente.append('')
+    s['dati'].setdefault('pesi', dict(PESI))
+    s['dati'].setdefault('bloccate', [])   # (salvata prima che ci fossero le lezioni bloccate)
     return s
 
 
 def tutte():
     """Tutte le scuole, dalla piu' recente."""
-    return [s for s in (scuola(n) for n in reversed(archivio.numeri(archivio.percorso('scuole')))) if s]
+    return [_aggiornata(s) for s in reversed(archivio.db().scuole())]
 
 
 def nuova(nome, dati):
     """Crea una scuola con questi dati e ritorna il suo numero."""
-    numero = max(archivio.numeri(archivio.percorso('scuole')), default=0) + 1
+    numero = max(archivio.db().numeri_scuole(), default=0) + 1
     salva(numero, nome, dati)
     return numero
 
@@ -231,7 +229,7 @@ def salva(numero, nome, dati):
     """Salva i dati della scuola, cosi' come sono (messi in forma). Ritorna i problemi che hanno ancora."""
     dati = _pulisci(dati)
     nome = ' '.join(str(nome).split()) or 'Scuola %d' % numero
-    archivio.scrivi(_file(numero), {'numero': numero, 'nome': nome, 'modificata': time.time(), 'dati': dati})
+    archivio.db().salva_scuola({'numero': numero, 'nome': nome, 'modificata': time.time(), 'dati': dati})
     return problemi(dati)
 
 
@@ -251,7 +249,33 @@ def blocca(numero, scuola_della_prova, orario, celle):
 
 
 def elimina(numero):
-    try:
-        os.remove(_file(numero))
-    except OSError:
-        pass
+    archivio.db().elimina_scuola(numero)
+
+
+# ---- la copia di tutte le scuole, in un file ----
+# Un file JSON da tenere da parte (sul computer, in una chiavetta): {"copia": "orario", "versione": 1, "fatta": tempo,
+# "scuole": [{"numero", "nome", "modificata", "dati"}, ...]}. Si ricarica dalla pagina delle scuole: ogni scuola del
+# file diventa una scuola nuova (con un numero nuovo: quelle che ci sono restano come sono).
+
+def copia():
+    """Tutte le scuole, come contenuto del file di copia."""
+    return {'copia': 'orario', 'versione': 1, 'fatta': time.time(), 'scuole': list(reversed(tutte()))}
+
+
+def carica(contenuto):
+    """Le scuole di un file di copia, aggiunte come scuole nuove. Ritorna quante. ValueError se il file non e' una
+    copia delle scuole (o una scuola non e' scritta come deve: allora non se ne aggiunge nessuna)."""
+    if not isinstance(contenuto, dict) or contenuto.get('copia') != 'orario' or not isinstance(contenuto.get('scuole'), list):
+        raise ValueError('Questo file non è una copia delle scuole fatta dal sito.')
+    # prima si controllano tutte (i dati messi in forma come quando si salvano), poi si aggiungono
+    pronte = []
+    for s in contenuto['scuole']:
+        try:
+            dati = _aggiornata({'dati': dict(s['dati'])})['dati']
+            pronte.append((str(s.get('nome') or ''), _pulisci(dati)))
+        except (KeyError, TypeError, ValueError):
+            raise ValueError('Nel file la scuola «%s» non è scritta come deve: non ho caricato niente.'
+                             % (s.get('nome') if isinstance(s, dict) else '?'))
+    for nome, dati in pronte:
+        nuova(nome, dati)
+    return len(pronte)

@@ -64,13 +64,14 @@ input:focus, select:focus { border-color: var(--accento); outline: 0; box-shadow
 input[type=number] { width: 7em; }
 input[type=checkbox], input[type=range] { accent-color: var(--accento); }
 /* i tasti: a pillola, pieni e sfumati quelli principali, bianchi con il bordo i secondari */
-button { font: inherit; font-weight: 500; padding: 8px 20px; border: 1px solid transparent; border-radius: var(--pillola);
+button, a.tasto { font: inherit; font-weight: 500; padding: 8px 20px; border: 1px solid transparent; border-radius: var(--pillola);
   background: var(--sfumato) border-box; color: #fff; cursor: pointer; white-space: nowrap; box-shadow: 0 3px 10px var(--ombra); }
 button:hover:not(:disabled) { background: var(--accento-scuro); }
-button.secondario { background: var(--carta); color: var(--accento-scuro); border-color: var(--bordo); box-shadow: none; }
-button.secondario:hover:not(:disabled) { background: var(--rosa); border-color: var(--accento); }
+button.secondario, a.tasto.secondario { background: var(--carta); color: var(--accento-scuro); border-color: var(--bordo); box-shadow: none; }
+button.secondario:hover:not(:disabled), a.tasto.secondario:hover { background: var(--rosa); border-color: var(--accento); }
 button:disabled { opacity: .5; cursor: default; }
 button.piccolo { padding: 3px 12px; font-size: 13px; }
+a.tasto { display: inline-block; text-decoration: none; }   /* un collegamento che sembra un tasto */
 
 /* ---- le etichette degli esiti ---- */
 /* un'etichetta a pillola; il colore dipende dall'esito (verde va bene, giallo attenzione, rosso non va) */

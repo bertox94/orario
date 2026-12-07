@@ -5,9 +5,10 @@ Ogni indirizzo qui fa poco: legge quello che arriva dal modulo della pagina, chi
 una pagina. Quando qualcosa non si puo' fare, prove.py e test.py lo dicono con un ValueError: il suo testo diventa
 il messaggio mostrato in cima alla pagina (flash)."""
 import datetime
+import json
 import os
 
-from flask import Flask, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import Flask, Response, abort, flash, jsonify, redirect, render_template, request, url_for
 
 from orario import scuola as _regole
 from orario.scuola import LEZIONI_AL_GIORNO, MAX_CLASSI
@@ -19,7 +20,7 @@ REGOLE = {'ore_di_seguito': _regole.ORE_DI_SEGUITO, 'materie_al_giorno': _regole
           'ingresso_massimo': _regole.INGRESSO_MASSIMO, 'uscita_in_anticipo': _regole.USCITA_IN_ANTICIPO,
           'peso_massimo': _regole.PESO_MASSIMO}
 
-from . import github, notte, programma, prove, scuole, test
+from . import archivio, github, notte, programma, prove, scuole, test
 
 MAX_CASI_PER_VOLTA = 2000     # quanti casi si possono aggiungere ai test in una volta
 
@@ -107,7 +108,31 @@ def crea_app():
         stanotte = notte.scelte()
         elenco = [dict(s, ultima=next(iter(prove.della_scuola(s['numero'])), None), stanotte=s['numero'] in stanotte)
                   for s in scuole.tutte()]
-        return render_template('scuole.html', scuole=elenco, max_classi=MAX_CLASSI)
+        return render_template('scuole.html', scuole=elenco, max_classi=MAX_CLASSI, archivio=archivio.db().nome)
+
+    @app.route('/scuole/copia')
+    def copia_scuole():
+        """Tutte le scuole in un file da scaricare e tenere da parte (scuole.copia)."""
+        nome = 'scuole-%s.json' % datetime.date.today().isoformat()
+        return Response(json.dumps(scuole.copia(), ensure_ascii=False, indent=1), mimetype='application/json',
+                        headers={'Content-Disposition': 'attachment; filename="%s"' % nome})
+
+    @app.route('/scuole/carica', methods=['POST'])
+    def carica_scuole():
+        """Le scuole di un file di copia, aggiunte come scuole nuove (scuole.carica)."""
+        try:
+            file = request.files.get('file')
+            if not file:
+                raise ValueError('Scegli il file della copia.')
+            try:
+                contenuto = json.loads(file.read().decode('utf-8'))
+            except (UnicodeDecodeError, ValueError):
+                raise ValueError('Questo file non è una copia delle scuole fatta dal sito.')
+            quante = scuole.carica(contenuto)
+            flash('Caricate %d scuole dalla copia: sono in cima all\'elenco.' % quante)
+        except ValueError as e:
+            flash(str(e))
+        return redirect(url_for('pagina_scuole'))
 
     @app.route('/scuole/nuova', methods=['POST'])
     def nuova_scuola():
@@ -262,8 +287,18 @@ def crea_app():
             return 'GitHub ha avviato i test: i risultati arrivano qui dopo circa 40 minuti.'
         return _su_github(esegui)
 
-    # all'avvio del sito: le prove sui casi casuali, di quando c'era la scheda «Prove», si buttano; e parte
-    # l'orologio delle scuole di cui fare l'orario di notte
-    prove.togli_senza_scuola()
+    # se il database non risponde (o un'altra cosa che il sito dice con un ValueError, fuori da dove la si aspetta):
+    # una pagina con il messaggio, invece dell'errore del server
+    @app.errorhandler(ValueError)
+    def non_si_puo(e):
+        return render_template('errore.html', messaggio=str(e)), 503
+
+    # all'avvio del sito: le prove sui casi casuali, di quando c'era la scheda «Prove», si buttano; quelle finite
+    # mentre il sito era spento vanno nell'archivio; e parte l'orologio delle scuole di cui fare l'orario di notte
+    try:
+        prove.togli_senza_scuola()
+        prove.sincronizza()
+    except ValueError as e:   # (il database non risponde: il sito parte lo stesso, e le pagine lo diranno)
+        print(e)
     notte.all_avvio()
     return app

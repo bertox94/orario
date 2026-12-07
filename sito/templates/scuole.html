@@ -44,6 +44,17 @@
   </tbody>
 </table></div>
 {% else %}<p class="nota">Nessuna scuola ancora.</p>{% endif %}
+
+<h2>Copia delle scuole</h2>
+<p class="nota">Le scuole stanno {{ 'nel database' if archivio == 'database' else 'in file, sul computer del sito' }}.
+  Per tenerne una copia altrove (sul tuo computer, in una chiavetta) scarica il file con tutte le scuole; ricaricandolo,
+  ogni scuola del file si aggiunge come scuola nuova, e quelle che ci sono restano come sono.</p>
+<div class="rigo">
+  <a href="{{ url_for('copia_scuole') }}" class="tasto secondario" download>Scarica tutte le scuole</a>
+  <form method="post" action="{{ url_for('carica_scuole') }}" enctype="multipart/form-data" class="rigo">
+    <input type="file" name="file" accept=".json,application/json" required>
+    <button class="secondario">Carica dalla copia</button></form>
+</div>
 {% endblock %}
 {% block script %}
 <script>

@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block titolo %}Orario · qualcosa non va{% endblock %}
+{% block contenuto %}
+<h1>Qualcosa non va</h1>
+<p class="messaggio">{{ messaggio }}</p>
+<p class="nota">Riprova tra poco ricaricando la pagina. Se il database non risponde ancora, controlla il suo indirizzo
+  (la variabile DATABASE_URL, o il file «database_url» nella cartella di lavoro del sito) e che il database sia attivo.</p>
+{% endblock %}

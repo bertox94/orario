@@ -86,7 +86,7 @@ python3 -m sito avvia --host 0.0.0.0 --porta 8000   # visibile dalla rete locale
   in tempo reale l'esito (trovato, impossibile, limite di tempo), la verifica regola per regola, l'orario e il caso.
   «Fai l'orario stanotte» dà alla scuola due ore invece di cinque minuti, di notte; «Stampa l'orario» fa un foglio
   per classe e uno per docente. Delle lezioni si possono bloccare a mano in un posto preciso, anche scegliendole
-  dall'orario di una prova.
+  dall'orario di una prova. In fondo all'elenco, «Scarica tutte le scuole» e «Carica dalla copia».
 - **Test**: li esegue GitHub una volta alla settimana, a ogni modifica del programma, e quando lo si chiede dalla
   pagina. Sono due: le regole (orari giusti e orari rovinati apposta, giudicati dalla verifica e dai due metodi, che
   devono essere d'accordo: `prove/regole.py`) e i casi (480 scuole casuali di cui si rifà l'orario). La pagina cambia
@@ -94,7 +94,10 @@ python3 -m sito avvia --host 0.0.0.0 --porta 8000   # visibile dalla rete locale
   risultati dell'ultima esecuzione e che cosa è cambiato rispetto a quella prima. Per cambiare i casi serve un token di GitHub nel file
   `sito/lavoro/github_token` (`DESCRIZIONE.md`, capitolo 16).
 
-I dati del sito sono file in `sito/lavoro/` (o nella cartella della variabile `SITO_LAVORO`).
+Le scuole e gli orari fatti stanno in un database Postgres, se il sito ne ha l'indirizzo (la variabile
+`DATABASE_URL` o il file `sito/lavoro/database_url`: un Postgres sul Raspberry, o uno gratuito in rete come Neon), se no in file in
+`sito/lavoro/` (o nella cartella della variabile `SITO_LAVORO`). `python3 -m sito importa` copia i file nel database
+(`DESCRIZIONE.md`, capitolo 27).
 
 ## La prova automatica
 

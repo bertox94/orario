@@ -34,6 +34,7 @@ Indice
 24. Le regole che una scuola può avere come preferenza
 25. Le lezioni bloccate a mano
 26. Perché un orario è impossibile
+27. Il database e la copia delle scuole
 
 ---
 
@@ -404,9 +405,11 @@ arriva a `verifica` non è un orario di quel caso.
 
 ## 9. Il sito: com'è fatto
 
-- Python con Flask; server waitress (4 fili) se c'è, altrimenti quello di Flask. Niente login, niente database.
-- Tutti i dati stanno in file dentro la **cartella di lavoro**: `sito/lavoro/`, o quella della variabile
-  `SITO_LAVORO`. I file JSON si scrivono a parte e poi si rinominano.
+- Python con Flask; server waitress (4 fili) se c'è, altrimenti quello di Flask. Niente login.
+- Le scuole, le prove e le scelte della notte stanno in un **database** Postgres se c'è il suo indirizzo, altrimenti
+  in file JSON nella **cartella di lavoro** (capitolo 27). La cartella di lavoro (`sito/lavoro/`, o quella della
+  variabile `SITO_LAVORO`) serve comunque: token di GitHub, indirizzo del database, lavoro della prova che gira. I
+  file JSON si scrivono a parte e poi si rinominano.
 - Il sito genera i casi da solo (chiamando `orario.genera`) e lancia `python3 -m orario risolvi` in un processo a
   parte, che scrive lo stato in un file: così il sito resta libero e la prova si può fermare.
 - Gira **una prova alla volta**. I test su GitHub non girano qui: li esegue GitHub (capitoli 12 e 21).
@@ -419,13 +422,19 @@ arriva a `verifica` non è un orario di quel caso.
 La cartella di lavoro:
 
 ```
+github_token                    il token di GitHub, una riga: serve a cambiare i casi dei test su GitHub dal sito
+database_url                    l'indirizzo del database, una riga (oppure la variabile DATABASE_URL); se manca, i
+                                file qui sotto
+in_corso/<numero>/caso.txt      la prova che gira: il caso, come lo legge il programma...
+in_corso/<numero>/stato.json    ...e lo stato, che il programma riscrive a ogni novità; finita la prova va
+                                nell'archivio e la cartella sparisce
+--- solo senza database:
 prove/<numero>/info.json        di che scuola si tratta (numero e nome), il tempo, quando è partita, se è stata
                                 fermata
-prove/<numero>/caso.txt         il caso, come lo legge il programma
-prove/<numero>/stato.json       lo stato, scritto dal programma
-scuole/<numero>.json            una scuola scritta a mano: numero, nome, quando è stata modificata, i dati
+prove/<numero>/caso.txt         il caso
+prove/<numero>/stato.json       lo stato finale
+scuole/<numero>.json            una scuola: numero, nome, quando è stata modificata, i dati
 notte.json                      le scuole di cui fare l'orario stanotte
-github_token                    il token di GitHub, una riga: serve a cambiare i casi dei test su GitHub dal sito
 ```
 
 (La cartella `notti/`, dei giri che fino al 29 novembre 2026 si facevano su questo computer, non si usa più.
@@ -555,6 +564,8 @@ Il sito li legge da lì e li tiene in memoria due minuti. Se GitHub non si raggi
 | `/prova/N/stampa` | GET | L'orario della prova da stampare: un foglio per classe e uno per docente. |
 | `/scuola/N/notte` | POST | Mette la scuola tra quelle di cui fare l'orario stanotte (con `togli`: la toglie). |
 | `/prova/N/blocca` | POST | Blocca nella scuola le lezioni di alcune celle dell'orario: corpo JSON `{"celle": [...]}`; risponde `{"bloccate", "problemi"}` (capitolo 25). |
+| `/scuole/copia` | GET | Il file con tutte le scuole, da scaricare (capitolo 27). |
+| `/scuole/carica` | POST | Aggiunge come scuole nuove quelle di un file di copia (`file`). |
 | `/ferma` | POST | Ferma la prova che gira. |
 | `/test` | GET | La pagina dei test su GitHub. |
 | `/test/aggiungi` | POST | Aggiunge casi (semi_da, semi_a, classi_da, classi_a, ritardi): un commit su GitHub. |
@@ -606,8 +617,9 @@ Dopo ogni modifica al programma:
 
 ## 16. Installazione e avvio
 
-Servono Python 3 e i pacchetti di `sito/requirements.txt`: flask, waitress, scipy, ortools. Non serve un
+Servono Python 3 e i pacchetti di `sito/requirements.txt`: flask, waitress, scipy, ortools, psycopg. Non serve un
 compilatore. Senza ortools il programma va lo stesso, con il solo HiGHS (CP-SAT risulta «non installato»).
+psycopg serve solo con il database (capitolo 27).
 
 ```
 pip install -r sito/requirements.txt
@@ -650,8 +662,8 @@ sito/scuole.py                   le scuole scritte a mano
 sito/test.py                 i test su GitHub: i casi e i risultati di GitHub
 sito/github.py                   leggere e scrivere su GitHub il file dei casi, leggere i risultati
 sito/programma.py                generare un caso e lanciare il programma
-sito/archivio.py                 la cartella di lavoro e i file JSON
-sito/templates/                  base, scuole, scuola, prova, stampa, test (HTML, con il loro JavaScript)
+sito/archivio.py                 dove stanno scuole, prove e notte: il database Postgres, o i file JSON
+sito/templates/                  base, scuole, scuola, prova, stampa, test, errore (HTML, con il loro JavaScript)
 sito/static/stile.css            lo stile
 prove/prova.py, attesi.json      la prova automatica
 prove/casi.py                i test su GitHub (li lancia GitHub)
@@ -689,7 +701,8 @@ Dove sono le versioni di prima:
 Il sito tiene i dati delle scuole e ne fa fare l'orario. Una scuola si scrive a mano oppure si genera a caso (un
 caso casuale: seme, classi, ritardi) e poi, se si vuole, si cambia.
 
-**I dati di una scuola** (`sito/scuole.py`; un file JSON per scuola), con i nomi scritti per esteso:
+**I dati di una scuola** (`sito/scuole.py`; una riga della tabella `scuole`, o un file JSON per scuola), con i
+nomi scritti per esteso:
 
 ```
 {"giorni": [nomi], "ore": [nomi], "obbligatorie": N,
@@ -1032,6 +1045,7 @@ di rovinare un orario ce n'è uno fatto per lei: scambiare due lezioni della ste
 di materie diverse (cambia solo quali materie il docente insegna in quei giorni). Misurato qui con HiGHS: 570
 orari, 21 violano la regola delle materie (14 solo quella), nessun disaccordo.
 
+
 ## 25. Le lezioni bloccate a mano
 
 (7 dicembre 2026, richiesta di Alb.) Un orario vero non si accetta mai così com'è: si ritocca. Una **lezione
@@ -1088,3 +1102,73 @@ le **richieste** della scuola che, cambiate insieme, lo rendono possibile (`esat
 - Provato qui su casi resi impossibili: una lezione con 12 ore in più (trova quella lezione, in 35 secondi); due
   lezioni bloccate dello stesso docente alla stessa ora in due classi (trova le due lezioni bloccate, come due modi,
   in 25 secondi).
+
+## 27. Il database e la copia delle scuole
+
+(7 dicembre 2026, richiesta di Alb: «usa un database, per esempio qualche Postgres free online».)
+
+**Il database.** Se il sito trova l'indirizzo di un database Postgres (la variabile `DATABASE_URL`, oppure il file
+`database_url` nella cartella di lavoro, una riga), le scuole, le prove e le scelte della notte stanno lì; se no in
+file, come prima (`sito/archivio.py`: il resto del sito non sa quale dei due). Le tabelle si creano da sole:
+
+```
+scuole (numero integer primary key, nome text, modificata double precision, dati jsonb)
+prove  (numero integer primary key, scuola integer, info jsonb, caso text, stato jsonb)     indice su (scuola, numero)
+notte  (posizione integer, scuola integer)
+```
+
+- `dati`, `info` e `stato` sono gli stessi JSON di prima (capitoli 19, 10 e 8). Nelle liste delle prove (la pagina
+  di una scuola, l'elenco delle scuole) si legge lo stato senza orario, aule e scuola, che sono la parte grossa.
+- La prova che gira lavora sempre in file (`in_corso/<numero>/`: il programma è un processo a parte e scrive lì);
+  finito il processo lo stato va nel database e la cartella sparisce. Lo fa la pagina della prova quando la guarda,
+  e l'orologio della notte ogni mezzo minuto (di notte nessuno guarda), e il sito all'avvio.
+- Una connessione sola (psycopg 3), usata da un filo per volta; se cade (un database in rete che si addormenta) se ne
+  apre un'altra e si riprova una volta. Se il database non risponde, le pagine dicono «Il database non risponde» (o
+  che ha rifiutato la richiesta) invece di un errore del server; il sito parte lo stesso.
+- L'elenco delle scuole della notte il sito lo tiene anche in memoria: l'orologio lo guarda ogni mezzo minuto, e un
+  database in rete non va svegliato ogni mezzo minuto.
+- Per portare nel database quello che c'è nei file: `python3 -m sito importa` (scuole e prove con un numero che nel
+  database non c'è ancora; la notte solo se nel database è vuota). I file restano dove sono.
+
+**Quale database.** Va bene un Postgres qualunque. Quello consigliato (7 dicembre 2026, scelta di Alb) è un
+**Postgres sul Raspberry**, accanto al sito: niente account e niente limiti, risposte più veloci, e i nomi dei docenti
+restano in casa. La copia di sicurezza però tocca a noi: se la scheda si rompe si perde tutto, quindi ogni tanto
+«Scarica tutte le scuole» (qui sotto) e `pg_dump -Fc orario > ~/orario-copia.dump`, copiati su un altro computer.
+
+Sul Raspberry, una volta sola (il servizio `orario-sito` gira come utente `raspberry`; se gira come un altro
+utente, si crea quello):
+
+```
+sudo apt install -y postgresql
+sudo -u postgres createuser raspberry
+sudo -u postgres createdb -O raspberry orario
+echo 'postgresql:///orario' > ~/orario/sito/lavoro/database_url
+cd ~/orario && git pull && ~/orario-venv/bin/pip install -r sito/requirements.txt
+~/orario-venv/bin/python -m sito importa
+sudo systemctl restart orario-sito
+```
+
+L'indirizzo `postgresql:///orario` non ha parola d'ordine: Postgres riconosce l'utente del sistema (e accetta solo
+chi è sul Raspberry).
+
+In alternativa un Postgres gratuito in rete, utile se il sito si spostasse: **Neon** (neon.com). Al 7 dicembre 2026 il
+piano gratuito non ha scadenza e non chiede la carta: per ogni progetto 1 GB di spazio e 100 ore-CU di calcolo al
+mese; il database si addormenta dopo 5 minuti senza richieste (e non consuma) e si sveglia alla prima. Le ore si
+consumano solo mentre il sito lo usa: per questo l'orologio della notte non lo interroga. Si sceglie la regione
+europea (Francoforte): i nomi dei docenti sono dati personali. In alternativa Supabase (500 MB, ma un progetto senza
+attività per una settimana viene messo in pausa).
+
+Come si collega Neon, una volta sola:
+1. su neon.com: un progetto (regione AWS Europe Central, Frankfurt), database `orario`; dal pannello «Connect» si
+   copia l'indirizzo (`postgresql://utente:parola@...neon.tech/orario?sslmode=require`);
+2. sul Raspberry: `echo 'INDIRIZZO' > ~/orario/sito/lavoro/database_url && chmod 600 ~/orario/sito/lavoro/database_url`;
+3. aggiornare (con `pip install -r sito/requirements.txt`, per psycopg), poi
+   `cd ~/orario && ~/orario-venv/bin/python -m sito importa`, e riavviare il sito.
+Come il token, l'indirizzo (che contiene la parola d'ordine) sta nella cartella di lavoro: non va mai in un commit.
+
+**La copia delle scuole.** In fondo all'elenco delle scuole: **Scarica tutte le scuole** (`/scuole/copia`) dà un
+file `scuole-AAAA-MM-GG.json` con tutte le scuole, da tenere altrove (sul computer, in una chiavetta):
+`{"copia": "orario", "versione": 1, "fatta", "scuole": [{"numero", "nome", "modificata", "dati"}, ...]}`. **Carica
+dalla copia** (`/scuole/carica`) aggiunge ogni scuola del file come scuola nuova, con un numero nuovo: quelle che ci
+sono restano come sono. Prima si controllano tutte (messe in forma come quando si salvano): se una non è scritta
+come deve non se ne carica nessuna. Le prove non sono nella copia: si rifanno.

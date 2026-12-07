@@ -14,12 +14,18 @@ tutto in Python», e la ricerca in C «toglila da main»). Vedi `LEGGIMI.md` e, 
   metodo: CP-SAT di OR-Tools) e `insieme.py` (dal 27 novembre 2026, richiesta di Alb: i due girano insieme, basta
   che uno risponda, e nei test del sito si vede sempre come vanno tutti e due), `verifica.py` (l'orario
   ricontrollato da capo, senza usare il metodo), `__main__.py` (i comandi `genera`, `risolvi`, `verifica`).
-- `sito/` (Flask, senza login né database): due schede. **Scuole** (`scuole.py`: i dati di ogni scuola, scritti a
+- `sito/` (Flask, senza login): due schede. **Scuole** (`scuole.py`: i dati di ogni scuola, scritti a
   mano o generati a caso; `prove.py`: l'orario di una scuola in tempo reale, dalla sua pagina) e **Test**
   (`test.py`, `github.py`). Dal 29 novembre 2026 (richiesta di Alb) la scheda «Prove» sui casi casuali non c'è
   più, e i test non girano più sul Raspberry: li esegue solo GitHub, e la pagina cambia i casi che GitHub
   esegue (`prove/casi.json`) e ne mostra i risultati (ramo `test-risultati`). Mostra
   soltanto: i casi e gli orari li fa il programma.
+- Dal 7 dicembre 2026 (richiesta di Alb) il sito tiene scuole, prove e notte in un database Postgres se ne ha
+  l'indirizzo (`DATABASE_URL` o `sito/lavoro/database_url`, che contiene la parola d'ordine: mai in un commit),
+  altrimenti in file come prima (`sito/archivio.py`). Scelta di Alb: Postgres sul Raspberry
+  (`postgresql:///orario`; comandi in `DESCRIZIONE.md`, capitolo 27); va bene anche uno in rete (Neon), per cui il
+  sito non lo interroga di continuo (l'orologio della notte usa l'elenco in memoria). Qui psycopg non si
+  installa: si prova con un Postgres locale e un finto psycopg che chiama psql (fuori dal repository).
 - Lezioni bloccate a mano (regola 9, 7 dicembre 2026) e la spiegazione di «impossibile» (`esatto.spiega`): vedi
   `DESCRIZIONE.md`, capitoli 25 e 26. `spiega` usa `_Conti(spiega=True)`: senza, i conti devono restare identici.
 - **Attenzione: il sito fa commit in `main`** (con il token di GitHub che sta sul Raspberry) ogni volta che Alb
@@ -95,8 +101,9 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
 raggiunge: i comandi li lancia Alb. Aggiornare (sul Pi):
 `cd ~/orario && git pull && ~/orario-venv/bin/pip install -r sito/requirements.txt && sudo systemctl restart orario-sito`,
 poi Ctrl+F5. Servono scipy (senza, le prove finiscono «interrotta») e ortools (senza, gira solo HiGHS); non serve più gcc.
-Il sito non usa un database: i suoi file stanno in `sito/lavoro/` (fuori dal repository; lì sta anche il token di
-GitHub, `github_token`: non va mai in un commit). All'avvio il sito butta le prove che non sono di una scuola.
+Il sito tiene i suoi dati nel database se `sito/lavoro/database_url` c'è, altrimenti in `sito/lavoro/` (fuori dal
+repository; lì stanno anche il token di GitHub, `github_token`, e l'indirizzo del database: non vanno mai in un
+commit). All'avvio il sito butta le prove che non sono di una scuola.
 
 ## Rami
 
