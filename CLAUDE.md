@@ -24,8 +24,8 @@ tutto in Python», e la ricerca in C «toglila da main»). Vedi `LEGGIMI.md` e, 
   l'indirizzo (`DATABASE_URL` o `sito/lavoro/database_url`, che contiene la parola d'ordine: mai in un commit),
   altrimenti in file come prima (`sito/archivio.py`). Scelta di Alb: Postgres sul Raspberry
   (`postgresql:///orario`; comandi in `DESCRIZIONE.md`, capitolo 27); va bene anche uno in rete (Neon), per cui il
-  sito non lo interroga di continuo (l'orologio della notte usa l'elenco in memoria). Qui psycopg non si
-  installa: si prova con un Postgres locale e un finto psycopg che chiama psql (fuori dal repository).
+  sito non lo interroga di continuo (l'orologio della notte usa l'elenco in memoria). Dal 10 dicembre 2026
+  psycopg c'è anche sul Mac di Alb (vedi «Sul Mac» più sotto).
 - Lezioni bloccate a mano (regola 9, 7 dicembre 2026) e la spiegazione di «impossibile» (`esatto.spiega`): vedi
   `DESCRIZIONE.md`, capitoli 25 e 26. `spiega` usa `_Conti(spiega=True)`: senza, i conti devono restare identici.
 - **Attenzione: il sito fa commit in `main`** (con il token di GitHub che sta sul Raspberry) ogni volta che Alb
@@ -34,11 +34,14 @@ tutto in Python», e la ricerca in C «toglila da main»). Vedi `LEGGIMI.md` e, 
 - `prove/prova.py`: la prova automatica (caso generato, esito e verifica su 53 casi).
 - `prove/regole.py` (29 novembre 2026, richiesta di Alb): i test delle regole. Orari giusti e rovinati, giudicati
   dalla verifica, dai conti di HiGHS e dal modello di CP-SAT, che devono essere d'accordo (`DESCRIZIONE.md`,
-  capitolo 23). Dopo una modifica a una regola va rifatto: `python3 prove/regole.py` (qui solo con HiGHS).
+  capitolo 23). Dopo una modifica a una regola va rifatto: `python3 prove/regole.py` (sul Mac con HiGHS e CP-SAT).
+  Dal 10 dicembre 2026 (richiesta di Alb: «i casi di test devono essere statici e precisi») gli orari giusti di
+  partenza sono fissi in `prove/regole_orari.json`: durante il test nessun risolutore cerca un orario. Se una regola
+  li rende sbagliati, il test si ferma: si rifanno con `--crea-orari`.
 - I test su GitHub partono una volta alla settimana, a ogni push in `main` che tocca `orario/`, e a richiesta (dal
   sito o con `gh`): non più ogni notte.
 - `prove/casi.py` e `.github/workflows/test.yml`: i casi che GitHub fa girare (480: semi 0–39 × classi 3–14) con i due metodi sulle
-  sue macchine (gratis: il repository è pubblico). È il solo posto, oltre al Raspberry, dove gira il vero CP-SAT.
+  sue macchine (gratis: il repository è pubblico).
   Fino al 30 novembre 2026 si chiamavano «notturni» (`prove/notturno.py`, `prove/notturni.json`, `notturni.yml`,
   `sito/notturni.py`, ramo `notturni-risultati`): rinominati su richiesta di Alb. Il ramo `notturni-risultati`
   resta su GitHub (il sito lo legge finché quello nuovo è vuoto): non si cancella senza chiederlo.
@@ -58,8 +61,8 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
 - Dopo una modifica a `esatto.py`: ogni orario trovato deve passare la verifica, e nessun caso deve passare da
   «trovato» a «impossibile» o il contrario (sono risposte certe). Va rifatto su tanti casi, non solo sui 53.
 - `verifica.py` non deve usare niente di `esatto.py` né di `cpsat.py`: è il controllo indipendente.
-- Una regola che cambia va scritta in tutti e due i metodi (`esatto.py` e `cpsat.py`). Qui OR-Tools non si
-  installa: CP-SAT vero gira solo sul Raspberry; qui si prova con un finto risolutore.
+- Una regola che cambia va scritta in tutti e due i metodi (`esatto.py` e `cpsat.py`), e si prova con
+  tutti e due (sul Mac c'è il vero CP-SAT).
 - Le regole dell'orario sono otto, più la nona (le lezioni bloccate) quando una scuola ne ha (elenco in `scuola.py`; fino al 27 novembre 2026 erano scritte come tredici, poi
   raggruppate su richiesta di Alb): le ore, una classe per volta, a scuola (ingresso, uscita, giorno libero: dal 27
   novembre 2026 ogni docente ne ha uno, preciso o «qualunque», cioè scelto dal programma), in una classe (3 ore, di seguito), le classi (3 al giorno), la giornata del docente (5 ore; ore
@@ -108,6 +111,15 @@ poi Ctrl+F5. Servono scipy (senza, le prove finiscono «interrotta») e ortools 
 Il sito tiene i suoi dati nel database se `sito/lavoro/database_url` c'è, altrimenti in `sito/lavoro/` (fuori dal
 repository; lì stanno anche il token di GitHub, `github_token`, e l'indirizzo del database: non vanno mai in un
 commit). All'avvio il sito butta le prove che non sono di una scuola.
+
+## Sul Mac
+
+Dal 10 dicembre 2026 si lavora dal Mac di Alb (`~/CLionProjects/orario`), con l'ambiente `~/orario-venv` (come sul
+Raspberry): Python 3.12 installato con uv, e le dipendenze di `sito/requirements.txt` (scipy, ortools con il vero
+CP-SAT, Flask, waitress, psycopg). I finti risolutori e il finto psycopg non servono più. Prove e sito si lanciano
+con `~/orario-venv/bin/python` (per esempio `~/orario-venv/bin/python prove/prova.py`), non con il `python3` di
+sistema: è un 3.9, che arriva solo a scipy 1.13, e con quel HiGHS il test delle regole trovava l'orario giusto in 3
+scuole su 10 invece di 9 (come su GitHub, che usa Python 3.12).
 
 ## Rami
 

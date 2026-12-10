@@ -9,7 +9,9 @@ Le regole (le otto di scuola.py, piu' la nona: le lezioni bloccate a mano) sono 
 Se una delle tre fosse sbagliata (una regola dimenticata, o troppo stretta) le altre due non sarebbero d'accordo con
 lei. Il test cerca proprio questo disaccordo:
 
-1. per alcune scuole si fa l'orario: e' un orario giusto;
+1. per alcune scuole c'e' un orario giusto, fisso, nel file regole_orari.json (lo si e' fatto una volta sola, con
+   --crea-orari: durante il test non si chiede niente a nessun risolutore; la verifica controlla solo che quegli
+   orari siano ancora giusti, e se no il test si ferma e dice di rifare il file);
 2. da ogni orario giusto se ne fanno migliaia di rovinati: due lezioni scambiate, una lezione tolta, una al posto di
    un'altra. Quasi tutti violano qualche regola; alcuni restano giusti. La verifica dice di ognuno che cosa viola;
 3. se ne scelgono alcuni: quelli rimasti giusti, e per ogni regola quelli che violano SOLO quella (sono i piu'
@@ -22,12 +24,13 @@ Una regola per cui non si trova nemmeno un orario che viola solo lei non e' stat
 Meta' delle scuole si provano con tutte le regole come obbligo, meta' con quelle che una scuola puo' allentare (le
 ore buche, l'ora di ingresso, l'ora di uscita) come preferenza. Nelle prime il massimo di materie al giorno si abbassa da 4 a
 MATERIE: cosi' la regola stringe, e un orario rovinato la puo' violare (con il massimo di 4 non succederebbe quasi
-mai: pochi docenti hanno piu' di quattro materie). In tutte, dopo aver trovato l'orario giusto, si bloccano a mano
+mai: pochi docenti hanno piu' di quattro materie). In tutte, sempre nel file, si bloccano a mano
 BLOCCATE lezioni nella cella dove le ha messe quell'orario (che quindi resta giusto): un orario rovinato che ne sposta
 una viola la regola 9.
 
     python3 prove/regole.py --esce regole.json     fa il test e scrive il risultato
     python3 prove/regole.py --riepilogo regole.json   il riepilogo in Markdown; esce con 1 se c'e' un disaccordo
+    python3 prove/regole.py --crea-orari             riscrive regole_orari.json (dopo una modifica a una regola o a SCUOLE)
 """
 import argparse
 import importlib.util
@@ -39,14 +42,18 @@ import sys
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RADICE)
 
-# le scuole su cui si prova (seme, classi): piccole e medie, tutte con un orario. (Fino al 7 dicembre 2026 sette
-# erano senza docenti in ritardo: da allora i ritardi ci sono sempre, e sono gli stessi semi e classi con i ritardi)
-SCUOLE = ((0, 3), (10, 3), (6, 4), (0, 5), (2, 6), (4, 7), (0, 11), (9, 9), (0, 13), (2, 12))
+# le scuole su cui si prova (seme, classi, regole allentabili fisse o preferenze): piccole e medie, tutte con un
+# orario. (Fino al 7 dicembre 2026 sette erano senza docenti in ritardo: da allora i ritardi ci sono sempre, e sono gli
+# stessi semi e classi con i ritardi. Fino al 10 dicembre c'era anche seme 0 con 11 classi, che con le regole fisse e
+# MATERIE = 2 non ha un orario: tolta.) Gli orari giusti di queste scuole sono in ORARI.
+SCUOLE = ((0, 3, 'obbligo'), (10, 3, 'preferenza'), (6, 4, 'obbligo'), (0, 5, 'preferenza'), (2, 6, 'obbligo'),
+          (4, 7, 'preferenza'), (9, 9, 'preferenza'), (0, 13, 'obbligo'), (2, 12, 'preferenza'))
 ROVINATI = 5000         # quanti orari rovinati si fanno da ogni orario giusto (li guarda solo la verifica)
 PER_REGOLA = 6          # di questi, quanti se ne scelgono per ogni regola tra quelli che violano solo lei
 MATERIE = 2             # nelle scuole provate con tutte le regole fisse: il massimo di materie al giorno
 GIUSTI, MISTI = 6, 12   # e quanti tra quelli rimasti giusti, e tra quelli che violano piu' regole
 BLOCCATE = 8            # quante lezioni si bloccano a mano in ogni scuola (dall'orario giusto)
+ORARI = os.path.join(RADICE, 'prove', 'regole_orari.json')   # gli orari giusti di partenza, fissi (--crea-orari)
 NOMI = ('Le ore', 'Una classe per volta', 'A scuola', 'In una classe', 'Le materie', 'La giornata del docente',
         'La giornata della classe', 'Le aule', 'Le lezioni bloccate')
 
@@ -93,8 +100,46 @@ def giudizio_della_verifica(s, conti, orario):
     return sorted(violate), v.get('preferenze', {}).get('costo')
 
 
+def scuola_di_prova(seme, classi, modo):
+    """La scuola su cui si prova: il caso del seme, con le regole allentabili tutte fisse o tutte preferenze."""
+    from orario import genera, scuola
+    s = dict(scuola.leggi_testo(genera.genera(seme, classi)), ore_buche=modo, entrata=modo, uscita=modo)
+    if modo == scuola.OBBLIGO:
+        s['materie_al_giorno'] = MATERIE   # (il massimo di materie al giorno, abbassato: vedi in cima)
+    else:
+        # con le preferenze: pesi diversi tra loro, e un docente su tre con l'ingresso o l'uscita come vincolo suo
+        s['pesi'] = {'ore_buche': 1, 'entrata': 3, 'uscita': 2}
+        s['docenti'] = [d[:4] + [(0, scuola.ENTRATA_FISSA, scuola.USCITA_FISSA)[t % 3]]
+                        for t, d in enumerate(s['docenti'])]
+    return s
+
+
+def crea_orari(tempo=120):
+    """Scrive ORARI: per ogni scuola di SCUOLE un orario giusto e le lezioni bloccate. Si lancia a mano, una volta
+    sola (--crea-orari): e' l'unico punto in cui il test usa un risolutore."""
+    from orario import esatto
+    caso, scuole = random.Random(7), []
+    for seme, classi, modo in SCUOLE:
+        s = scuola_di_prova(seme, classi, modo)
+        esito, giusto, *_ = esatto.risolvi(s, tempo, migliora=False)   # (basta un orario giusto, non il migliore)
+        print('seme %d, %d classi: %s' % (seme, classi, esito), flush=True)
+        if not giusto:   # una scuola di SCUOLE deve avere un orario: se no si toglie da SCUOLE (o si da' piu' tempo)
+            raise SystemExit('seme %d, %d classi: nessun orario (%s); il file non e\' stato scritto' % (seme, classi, esito))
+        # le lezioni bloccate a mano: alcune celle dell'orario giusto, in classi e ore a caso (regola 9)
+        C, O = len(s['classi']), len(s['ore'])
+        lezioni = [cella for cella, v in enumerate(giusto) if v >= 0]
+        bloccate = sorted([giusto[cella], cella // C // O, cella // C % O]
+                          for cella in caso.sample(lezioni, min(BLOCCATE, len(lezioni))))
+        scuole.append({'seme': seme, 'classi': classi, 'modo': modo, 'orario': [int(v) for v in giusto],
+                       'bloccate': [[int(x) for x in b] for b in bloccate]})
+    with open(ORARI, 'w') as f:
+        json.dump(scuole, f, separators=(',', ':'))
+        f.write('\n')
+    print('%d scuole in %s' % (len(scuole), ORARI))
+
+
 def esegui():
-    from orario import esatto, genera, scuola
+    from orario import esatto
     metodi = {'highs': esatto}
     if importlib.util.find_spec('ortools') is not None:
         from orario import cpsat
@@ -106,26 +151,19 @@ def esegui():
          'regole': [{'regola': n, 'orari': 0, 'solo': 0, **{m: 0 for m in metodi}} for n in NOMI],
          'preferenza': {'orari': 0, **{m: 0 for m in metodi}},                           # stesso conto delle giornate
          'diversi': []}
-    for numero, (seme, classi) in enumerate(SCUOLE):
-        modo = scuola.OBBLIGO if numero % 2 == 0 else scuola.PREFERENZA
-        s = dict(scuola.leggi_testo(genera.genera(seme, classi)), ore_buche=modo, entrata=modo, uscita=modo)
-        if modo == scuola.OBBLIGO:
-            s['materie_al_giorno'] = MATERIE   # (il massimo di materie al giorno, abbassato: vedi in cima)
-        else:
-            # con le preferenze: pesi diversi tra loro, e un docente su tre con l'ingresso o l'uscita come vincolo suo
-            s['pesi'] = {'ore_buche': 1, 'entrata': 3, 'uscita': 2}
-            s['docenti'] = [d[:4] + [(0, scuola.ENTRATA_FISSA, scuola.USCITA_FISSA)[t % 3]]
-                            for t, d in enumerate(s['docenti'])]
-        _, giusto, *_ = esatto.risolvi(s, 30, migliora=False)   # (basta un orario giusto: non serve il migliore)
-        if not giusto:
-            continue
-        r['scuole'] += 1
-        # le lezioni bloccate a mano: alcune celle dell'orario giusto, in classi e ore a caso (regola 9)
-        C, O = len(s['classi']), len(s['ore'])
-        lezioni = [cella for cella, v in enumerate(giusto) if v >= 0]
-        s['bloccate'] = sorted([giusto[cella], cella // C // O, cella // C % O]
-                               for cella in caso.sample(lezioni, min(BLOCCATE, len(lezioni))))
+    with open(ORARI) as f:
+        fissi = json.load(f)
+    for fisso in fissi:
+        seme, classi, modo, giusto = fisso['seme'], fisso['classi'], fisso['modo'], fisso['orario']
+        s = scuola_di_prova(seme, classi, modo)
+        s['bloccate'] = [list(b) for b in fisso['bloccate']]
         conti = esatto._Conti(s)
+        # l'orario del file deve essere giusto per la verifica: se no il file e' vecchio (una regola o il
+        # generatore sono cambiati) e va rifatto con --crea-orari. Nessun risolutore qui.
+        if giudizio_della_verifica(s, conti, giusto)[0]:
+            raise SystemExit('seme %d, %d classi: l\'orario di %s non e\' piu\' giusto per la verifica: rifarlo '
+                             'con python3 prove/regole.py --crea-orari' % (seme, classi, os.path.basename(ORARI)))
+        r['scuole'] += 1
         nome = 'seme %d, %d classi, regole allentabili: %s' % (seme, classi, modo)
         # gli orari rovinati, giudicati dalla verifica; poi la scelta (vedi in cima, punto 3)
         scelti, quanti = [(giusto,) + giudizio_della_verifica(s, conti, giusto)], {}
@@ -195,7 +233,12 @@ def main():
     ap = argparse.ArgumentParser(description='I test delle regole.')
     ap.add_argument('--esce', help='il file dove scrivere il risultato (JSON)')
     ap.add_argument('--riepilogo', metavar='FILE', help='scrive il riepilogo di questo risultato')
+    ap.add_argument('--crea-orari', action='store_true',
+                    help='riscrive %s (gli orari giusti di partenza) con HiGHS' % os.path.basename(ORARI))
     a = ap.parse_args()
+    if a.crea_orari:
+        crea_orari()
+        return 0
     if a.riepilogo:
         with open(a.riepilogo) as f:
             testo, allarme = riepilogo(json.load(f))

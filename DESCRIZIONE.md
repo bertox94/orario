@@ -663,7 +663,8 @@ Dopo ogni modifica al programma:
 4. Se si tocca `verifica.py`: deve continuare a riconoscere gli orari rovinati (scambiare due celle, mettere una
    buca, una voce di un'altra classe…), regola per regola.
 5. Se cambia una regola: va scritta nei due metodi (`esatto.py` e `cpsat.py`) e nella verifica, e `python3
-   prove/regole.py` (capitolo 23) non deve trovare disaccordi.
+   prove/regole.py` (capitolo 23) non deve trovare disaccordi (se gli orari giusti di
+   `prove/regole_orari.json` non lo sono più, prima `python3 prove/regole.py --crea-orari`).
 
 ## 16. Installazione e avvio
 
@@ -720,6 +721,7 @@ prove/prova.py, attesi.json      la prova automatica
 prove/casi.py                    i test su GitHub (li lancia GitHub)
 prove/casi.json                  i casi dei test su GitHub e i secondi per caso (li cambia il sito)
 prove/regole.py                  i test delle regole: orari giusti e rovinati, giudicati in tre modi (capitolo 23)
+prove/regole_orari.json          gli orari giusti, fissi, da cui partono i test delle regole (capitolo 23)
 .github/workflows/test.yml       quando e come GitHub li lancia
 LEGGIMI.md                       la presentazione breve
 DESCRIZIONE.md                   questo documento
@@ -884,7 +886,7 @@ pubblici), anche a Raspberry spento. (Dal 27 novembre 2026, richiesta di Alb; da
 Raspberry non ne fa più, e la pagina del sito cambia i casi di GitHub e ne mostra i risultati: capitolo 12.)
 
 **Che cosa fa** (`.github/workflows/test.yml`, che su GitHub si chiama «Test»). Ogni lunedì all'1:23 UTC; a ogni
-push in `main` che tocca `orario/`, `prove/casi.py`, `prove/regole.py` o il workflow (non quando il sito cambia
+push in `main` che tocca `orario/`, `prove/casi.py`, `prove/regole.py`, `prove/regole_orari.json` o il workflow (non quando il sito cambia
 solo i casi); dal tasto «Esegui adesso su GitHub» del sito; o a mano dal tasto «Run workflow» della scheda
 «Actions». Una macchina fa i test delle regole (capitolo 23); quattro macchine installano scipy e ortools e fanno girare ognuna un quarto dei casi; una
 quinta mette insieme i risultati, scrive il riepilogo e pubblica i risultati per il sito nel ramo
@@ -984,10 +986,11 @@ modello di CP-SAT (`cpsat.py`: «esattamente uno», implicazioni, tabelle). Se u
 (una regola dimenticata, o troppo stretta), le altre due non sarebbero d'accordo con lei. Il test cerca quel
 disaccordo.
 
-**Che cosa fa**, per ognuna di 10 scuole casuali (da 3 a 13 classi; fino al 7 dicembre 2026 sette erano senza ritardi, da allora
-sono gli stessi semi e classi, con i ritardi; una sì e una no con le ore
-buche come obbligo, cioè con tutte le regole fisse, le altre come preferenza):
-1. fa l'orario: è un orario giusto;
+**Che cosa fa**, per ognuna di 9 scuole casuali (da 3 a 13 classi, `SCUOLE` in `prove/regole.py`; fino al 7 dicembre 2026 sette erano senza ritardi, da allora
+sono gli stessi semi e classi, con i ritardi; fino al 10 dicembre erano 10, con anche seme 0 e 11 classi, che con le
+regole fisse e 2 materie al giorno non ha un orario; quattro con le ore buche, l'entrata e l'uscita come obbligo,
+cioè con tutte le regole fisse, cinque come preferenza):
+1. prende il suo orario giusto da `prove/regole_orari.json` (vedi sotto);
 2. ne fa 5.000 rovinati a caso (due lezioni della stessa classe scambiate; una lezione tolta; un'altra lezione della
    stessa classe; una lezione di un'altra classe; da una a tre di queste modifiche), e la verifica dice di ognuno
    quali regole viola;
@@ -1002,6 +1005,19 @@ buche come obbligo, cioè con tutte le regole fisse, le altre come preferenza):
 5. con le ore buche come preferenza, per gli orari giusti i tre devono contare lo stesso numero di giornate fuori
    dalla preferenza.
 
+**Gli orari giusti sono fissi** (10 dicembre 2026, richiesta di Alb: i casi di test devono essere statici e
+precisi). Fino ad allora il test chiedeva a HiGHS un orario per ogni scuola, con 30 secondi: se non arrivava, la
+scuola si saltava, e quante scuole venivano provate dipendeva dalla macchina e dalla versione di scipy (sul Mac con
+Python 3.9 e scipy 1.13 erano 3 su 10, su GitHub 9). Adesso `prove/regole_orari.json` tiene, per ogni scuola di
+`SCUOLE`, il seme, le classi, il modo (`obbligo` o `preferenza`), l'orario giusto (la lista `orario`, come in uno
+stato: una lezione o -1 per ogni cella) e le lezioni bloccate (`[lezione, giorno, ora]`, scelte a caso tra le celle
+di quell'orario, con `random.Random(7)`). Durante il test nessun risolutore cerca un orario: la verifica controlla
+solo che ogni orario del file sia ancora giusto, e se non lo è (è cambiata una regola o il generatore) il test si
+ferma e dice di rifare il file. Il file si rifà con `python3 prove/regole.py --crea-orari`: è l'unico momento in cui il
+test usa HiGHS (120 secondi a scuola, senza cercare il migliore); se una scuola non ha un orario il file non viene
+scritto. Rifatto due volte dà lo stesso file, byte per byte. Gli orari rovinati vengono da quelli giusti con
+`random.Random(7)`: sono sempre gli stessi.
+
 **Gli allarmi**: un disaccordo, oppure una regola per cui non si è trovato nemmeno un orario che viola solo lei
 (non è stata messa alla prova). L'esecuzione risulta fallita.
 
@@ -1014,8 +1030,8 @@ orario che viola solo lei).
 "regole": [{"regola", "orari", "solo", per metodo: rifiutati}, ...], "preferenza": {"orari", per metodo: stesso
 conto}, "diversi": [i disaccordi, in parole]}`.
 
-Misurato qui con il solo HiGHS: 10 scuole, 573 orari scelti (70 giusti; per regola da 22 a 134 che la violano, di
-cui da 8 a 60 solo quella), nessun disaccordo; circa 6 minuti. CP-SAT vero lo prova GitHub.
+Misurato il 10 dicembre 2026 sul Mac di Alb, con HiGHS e il vero CP-SAT, con gli orari fissi: 9 scuole, 513 orari
+scelti, nessun disaccordo; lo stesso, orario per orario, con Python 3.12 (scipy 1.18) e con Python 3.9 (scipy 1.13).
 
 ## 24. Le regole che una scuola può avere come preferenza
 

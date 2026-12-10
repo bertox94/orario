@@ -19,7 +19,7 @@ on:
     - cron: '23 1 * * 1'        # ogni lunedi' all'1:23 UTC (le 2:23 o le 3:23 in Italia): la notte dopo la domenica
   push:                         # e a ogni modifica del programma (non quando il sito cambia solo i casi)
     branches: [main]
-    paths: ['orario/**', 'prove/casi.py', 'prove/regole.py', '.github/workflows/test.yml']
+    paths: ['orario/**', 'prove/casi.py', 'prove/regole.py', 'prove/regole_orari.json', '.github/workflows/test.yml']
   workflow_dispatch:
     inputs:
       semi:
