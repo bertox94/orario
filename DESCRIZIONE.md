@@ -1083,8 +1083,21 @@ scendere), e che CP-SAT fatica a trovare il primo orario ma lo migliora bene, me
    «obbligati» (per loro ore buche, entrata e uscita valgono come obblighi), all'inizio vuoto; prova ad aggiungere un
    gruppo: se l'orario esiste il gruppo entra, se no si divide a metà e si riprova con le due metà. Il primo gruppo
    sono tutti: se va bene l'orario rispetta tutto. Funziona perché togliere un obbligo non rende mai impossibile un
-   orario; non dà per forza l'insieme più grande, quindi prima vengono i docenti che hanno meno giornate fuori. Una
-   domanda senza risposta nel suo tempo (un trentesimo del tempo della prova, almeno 4 secondi) vale un no. Ogni orario migliore va subito a CP-SAT (la staffetta);
+   orario; non dà per forza l'insieme più grande, quindi prima vengono i docenti che hanno meno giornate fuori. Ogni
+   orario migliore va subito a CP-SAT (la staffetta).
+   **Il tempo di una domanda** (11 dicembre 2026, richiesta di Alb). Ogni domanda ha `esatto.PRIMA_DOMANDA` = 1
+   secondo. Una domanda di un gruppo che non risponde in tempo vale un no (il gruppo si divide a metà); un docente
+   solo che non risponde in tempo non è un no dimostrato: si rimette da parte, e quando la coda è finita, se resta
+   tempo, si riprova con il doppio (2 secondi, poi 4…; `esatto.RIPROVA`). Un «impossibile» dimostrato resta un no.
+   Fino ad allora ogni domanda aveva un trentesimo del tempo della prova, almeno 4 secondi, e senza riprova. Misurato
+   sul Mac su 24 casi (30 secondi): un sì arriva sempre entro mezzo secondo e un no dimostrato entro un secondo, ma il
+   94% del tempo di HiGHS andava in domande che scadevano senza risposta. Su 100 casi (semi 0–24 con 4, 7, 10 e 13
+   classi, 30 secondi): con il solo HiGHS il costo totale della partenza scende da 2.584 a 2.487 (−3,8%: 11 casi
+   meglio, nessuno peggio; con mezzo secondo uguale); con HiGHS e CP-SAT insieme il costo finale scende da 1.507 a
+   1.479 (−1,9%, quasi tutto in due casi da 13 classi: negli altri è la variabilità di CP-SAT). Le domande ripetute,
+   da sole con 4 secondi, non cambiavano niente: la coda non finiva mai. (Provata lo stesso giorno, e lasciata da
+   parte su richiesta di Alb: una preferenza per docente e regola, o per docente, regola e giorno, a giri dalle più
+   facili alle più difficili; con il solo HiGHS la partenza costava il 13–18% in meno.);
 3. **CP-SAT chiude**, con tutti i processori (fino a 4): riparte dagli orari di HiGHS e li migliora per il tempo che
    resta. HiGHS, finite le domande, si ferma. Se CP-SAT non è installato, HiGHS continua con la sua minimizzazione.
 

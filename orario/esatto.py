@@ -501,6 +501,14 @@ def _giornate_fuori(scuola, orario):
     return quante
 
 
+RIPROVA = True   # in _buona_partenza, le domande rimaste senza risposta si rifanno con piu' tempo (False: per misurare)
+# i secondi di una domanda di _buona_partenza, al primo giro. Misurato l'11 dicembre 2026 sul Mac, su 24 casi: le
+# risposte vere arrivano presto (un si' sempre entro mezzo secondo, un no dimostrato entro un secondo), e con 4 secondi
+# il 94% del tempo andava in domande che scadevano senza risposta. Su una macchina piu' lenta (il Raspberry, GitHub)
+# quelle che scadono si rifanno con il doppio del tempo
+PRIMA_DOMANDA = 1
+
+
 def _buona_partenza(scuola, orario, fine, intanto, per_domanda=4):
     """Da un orario che rispetta le regole tassative a uno che rispetta anche le preferenze di piu' docenti possibile,
     a forza di domande si'/no (e' quello in cui questo risolutore e' veloce; a rendere minimo un costo e' lento).
@@ -511,22 +519,31 @@ def _buona_partenza(scuola, orario, fine, intanto, per_domanda=4):
     riprova con le due meta'. Il primo gruppo sono tutti i docenti: se va bene l'orario rispetta tutto. Funziona
     perche' togliere un obbligo non rende mai impossibile un orario: quello che e' entrato resta buono. Non da' per
     forza l'insieme piu' grande (dipende dall'ordine): per questo prima vengono i docenti che nell'orario di adesso
-    hanno meno giornate fuori. Una domanda senza risposta in `per_domanda` secondi vale un no.
+    hanno meno giornate fuori. Una domanda senza risposta in `per_domanda` secondi vale un no, ma non e' un no
+    dimostrato (11 dicembre 2026, richiesta di Alb): con RIPROVA un docente solo rimasto senza risposta si rimette da
+    parte, e quando la coda e' finita, se resta tempo, si riprova con il doppio del tempo (e poi il quadruplo...). Un
+    «impossibile» dimostrato resta un no: con piu' obblighi di allora non puo' diventare un si'.
     Ritorna (l'orario migliore, se rispetta tutte le preferenze). `intanto(orario)` a ogni orario migliore."""
     fuori = _giornate_fuori(scuola, orario)
-    obbligati, coda = set(), [sorted(range(len(scuola['docenti'])), key=lambda t: fuori[t])]
-    while coda and time.time() < fine:
+    obbligati, coda, rimandati = set(), [sorted(range(len(scuola['docenti'])), key=lambda t: fuori[t])], []
+    while time.time() < fine:
+        if not coda:
+            if not rimandati:
+                break
+            coda, rimandati, per_domanda = rimandati, [], per_domanda * 2   # (un altro giro, con piu' tempo)
         gruppo = coda.pop(0)
         conti = _Conti(scuola, *_modi(scuola, 'fisse'), obbligati=obbligati | set(gruppo))
-        _, nuovo, _ = _chiedi(conti, min(per_domanda, fine - time.time()))
+        esito, nuovo, _ = _chiedi(conti, min(per_domanda, fine - time.time()))
         if nuovo:
             obbligati |= set(gruppo)
             if costo_di(scuola, nuovo) < costo_di(scuola, orario):
                 orario = nuovo
-                if intanto and coda:   # (l'ultimo lo da' chi ha chiamato)
+                if intanto and (coda or rimandati):   # (l'ultimo lo da' chi ha chiamato)
                     intanto(orario)
         elif len(gruppo) > 1:
             coda[:0] = [gruppo[:len(gruppo) // 2], gruppo[len(gruppo) // 2:]]
+        elif esito == LIMITE_DI_TEMPO and RIPROVA:
+            rimandati.append(gruppo)
     return orario, len(obbligati) == len(scuola['docenti'])
 
 
@@ -567,9 +584,9 @@ def risolvi(scuola, tempo=300, intanto=None, migliora=True):
             passa = (lambda o: intanto(o, conti.aule(o))) if intanto else None
             if passa:
                 passa(orario)
-            # (per ogni domanda un trentesimo del tempo, e almeno 4 secondi: su una macchina lenta, con piu' tempo a
-            # disposizione, una domanda che avrebbe risposta si' non deve passare per un no)
-            orario, ottimo = _buona_partenza(scuola, orario, partenza + tempo, passa, max(4, tempo / 30))   # B
+            # (per ogni domanda all'inizio PRIMA_DOMANDA secondi; quelle senza risposta si rifanno con il doppio: vedi
+            # _buona_partenza. Fino all'11 dicembre 2026 erano un trentesimo del tempo e almeno 4 secondi)
+            orario, ottimo = _buona_partenza(scuola, orario, partenza + tempo, passa, PRIMA_DOMANDA)   # B
             if not ottimo and migliora and resta() > 1:
                 if passa:
                     passa(orario)
