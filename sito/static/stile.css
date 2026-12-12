@@ -99,6 +99,21 @@ table.dati td.forse { color: var(--avviso); font-weight: 600; }   /* una prefere
 table.dati form { margin: 0; }
 .voce { display: inline-block; padding: 1px 9px; margin: 2px 4px 2px 0; border-radius: var(--pillola); background: var(--riga); white-space: nowrap; }
 
+/* la griglia dei test: una riga per numero di classi, una colonna per seme; ogni casella e' un tasto */
+#griglia { border-collapse: separate; border-spacing: 2px; margin: 4px 0 14px; }
+#griglia th, #griglia td { padding: 0; }
+#griglia th:first-child { position: sticky; left: 0; background: var(--sfondo); white-space: nowrap; font-weight: 400; padding-right: 4px; }
+#griglia button { display: block; width: 25px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 6px; box-shadow: none;
+  background: none; color: var(--tenue); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#griglia button:hover { border-color: var(--accento); background-color: var(--rosa); }
+#griglia button.bene { background: var(--ok-chiaro); color: var(--ok); }
+#griglia button.costa, #griglia button.limite { background: var(--avviso-chiaro); color: var(--avviso); }
+#griglia button.impossibile, #griglia button.male { background: var(--male-chiaro); color: var(--male); }
+#griglia button.attesa { background: var(--riga); }
+#griglia button.manca { border: 1px dashed var(--bordo); }
+#griglia button.minimo { text-decoration: underline; text-underline-offset: 2px; }
+#griglia button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--accento); }
+
 /* ---- l'orario ---- */
 /* tutte le celle larghe uguali: la tabella e' larga quanto serve e il suo riquadro scorre di lato */
 table.orario { border-collapse: collapse; font-size: 13px; background: var(--carta); width: max-content; }

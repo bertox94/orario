@@ -17,7 +17,7 @@
 <div class="riquadro">
   <p id="ultima"></p>
   <form method="post" action="{{ url_for('esegui_test') }}" class="rigo">
-    <button {{ 'disabled' if not n.puo_scrivere }} title="GitHub rifà subito i test delle regole e tutti i casi: i risultati arrivano dopo circa 40 minuti">Esegui adesso su GitHub</button>
+    <button {{ 'disabled' if not n.puo_scrivere }} title="GitHub rifà subito i test delle regole e tutti i casi: la durata massima è scritta sopra la griglia">Esegui adesso su GitHub</button>
   </form>
   <form method="post" action="{{ url_for('impostazioni_test') }}" class="rigo">
     <label>Ogni caso ha al massimo
@@ -36,21 +36,39 @@
 <h2>I cambiamenti</h2>
 <div id="cambiamenti"></div>
 
-<h2>I test</h2>
-<form method="post" action="{{ url_for('aggiungi_test') }}" class="modulo riquadro">
-  <label>Semi da <input type="number" name="semi_da" min="0" value="0"></label>
-  <label>a <input type="number" name="semi_a" min="0" value="9"></label>
-  <label>Classi da <input type="number" name="classi_da" min="1" max="{{ max_classi }}" value="3"></label>
-  <label>a <input type="number" name="classi_a" min="1" max="{{ max_classi }}" value="14"></label>
-  <button class="secondario" {{ 'disabled' if not n.puo_scrivere }}>Aggiungi i casi</button>
-</form>
-<form method="post" action="{{ url_for('togli_test') }}" id="togli" class="rigo">
-  <input type="hidden" name="casi">
-  <button class="secondario" disabled>Togli i casi scelti</button>
-  <span class="nota" id="conto"></span>
-</form>
-<div class="scorre"><table class="dati" id="casi">
-  <thead><tr><th><input type="checkbox" id="tutti" aria-label="Scegli tutti i casi"></th><th class="num">Seme</th><th class="num">Classi</th>
+<h2>Le regole</h2>
+<div class="scorre"><table class="dati" id="regole">
+  <thead><tr><th>Test</th><th>Esito</th><th>HiGHS</th><th>CP-SAT</th><th>Rispetto alla volta prima</th></tr></thead>
+  <tbody></tbody>
+</table></div>
+
+<h2>I casi, per classe e per seme</h2>
+<div class="rigo">
+  <form method="post" action="{{ url_for('aggiungi_test') }}" class="rigo riquadro">
+    <label>Numero di classi <input type="number" name="classi" min="1" max="{{ max_classi }}" required {{ 'disabled' if not n.puo_scrivere }}></label>
+    <button class="secondario" {{ 'disabled' if not n.puo_scrivere }}>Aggiungi con tutti i semi</button>
+    <span class="nota">classi da 1 a {{ max_classi }}; semi da 0 a {{ semi - 1 }}</span>
+  </form>
+  <form method="post" action="{{ url_for('aggiungi_test') }}" class="rigo riquadro">
+    <label>Seme <input type="number" name="seme" min="0" max="{{ semi - 1 }}" required {{ 'disabled' if not n.puo_scrivere }}></label>
+    <button class="secondario" {{ 'disabled' if not n.puo_scrivere }}>Aggiungi con tutte le classi</button>
+    <span class="nota">semi da 0 a {{ semi - 1 }}; classi da 1 a {{ max_classi }}</span>
+  </form>
+</div>
+<p id="conto"></p>
+<p id="durata" class="nota"></p>
+<p class="nota">Ogni riga è un numero di classi, ogni colonna un seme. Il numero di una casella sono le giornate fuori dalle
+  preferenze (sottolineato: è il minimo); ✕ impossibile, ? nessuna risposta in tempo, ! da controllare, – non ancora
+  eseguito, vuota: il caso non c'è. Si sceglie una casella, o una riga o una colonna intera dal suo numero: sotto si
+  vedono i dettagli, e si possono aggiungere o togliere.</p>
+<div class="scorre"><table id="griglia"></table></div>
+<div class="rigo" id="azioni">
+  <form method="post" action="{{ url_for('aggiungi_test') }}" id="aggiungi"><input type="hidden" name="casi"><button class="secondario">Aggiungi</button></form>
+  <form method="post" action="{{ url_for('togli_test') }}" id="togli"><input type="hidden" name="casi"><button class="secondario">Togli</button></form>
+  <button class="secondario" id="nessuno">Nessuna scelta</button>
+</div>
+<div class="scorre"><table class="dati" id="casi" hidden>
+  <thead><tr><th class="num">Classi</th><th class="num">Seme</th>
     <th>Esito</th><th class="num">Primo orario</th><th>HiGHS</th><th>CP-SAT</th><th>Rispetto alla volta prima</th></tr></thead>
   <tbody></tbody>
 </table></div>
@@ -63,7 +81,9 @@
 const n = {{ n|tojson }};
 const REPO = 'https://github.com/{{ repo }}';
 const chiave = c => `${c.seme}-${c.classi}`;
-const scelti = new Set();   // i casi scelti con le caselle (le loro chiavi)
+const SEMI = {{ semi }};
+const casi = new Map(n.casi.map(c => [chiave(c), c]));
+const scelti = new Set();   // le caselle scelte nella griglia (le loro chiavi), anche quelle senza un caso
 
 // il costo di un orario: le giornate di docente fuori dalla preferenza sulle ore buche, e una stellina se e'
 // dimostrato che meno non si puo'
@@ -105,76 +125,113 @@ function mostraCambiamenti() {
   const cambiati = n.casi.map(c => [c, rispetto(c)]).filter(([, [parola]]) => parola && parola !== 'uguale');
   if (!cambiati.length && !regole.length) return void (box.innerHTML = `<p class="nota">Nessuno: ogni test ha lo stesso risultato della volta prima (${quando(n.prima.quando)}).</p>`);
   box.innerHTML = `<p class="nota">Rispetto alla volta prima (${quando(n.prima.quando)}${n.prima.tempo !== n.ultima.tempo ? `, che aveva ${n.prima.tempo} secondi per caso` : ''}):</p>` +
-    '<div class="scorre"><table class="dati"><thead><tr><th class="num">Seme</th><th class="num">Classi</th><th>Prima</th><th>Adesso</th></tr></thead><tbody>' +
+    '<div class="scorre"><table class="dati"><thead><tr><th class="num">Classi</th><th class="num">Seme</th><th>Prima</th><th>Adesso</th></tr></thead><tbody>' +
     regole.map(r => `<tr><td colspan="2">${esc(r.nome)}</td><td>${etichetta(r.prima)}</td><td class="${r.esito === 'superato' ? 'si' : 'no'}">${etichetta(r.esito)}</td></tr>`).join('') +
-    cambiati.map(([c, [, colore]]) => `<tr><td class="num">${c.seme}</td><td class="num">${c.classi}</td>` +
+    cambiati.map(([c, [, colore]]) => `<tr><td class="num">${c.classi}</td><td class="num">${c.seme}</td>` +
       `<td>${etichetta(c.prima.esito)}${costo(c.prima.costo, c.prima.ottimo)}</td>` +
       `<td class="${colore}">${etichetta(c.ultimo.esito)}${costo(c.ultimo.costo, c.ultimo.ottimo)}${c.ultimo.verificato === false ? '<span class="male">non valido</span>' : ''}</td></tr>`).join('') +
     '</tbody></table></div>';
 }
 
-// un test delle regole, come riga della tabella: il nome al posto di seme e classi; per ogni metodo in
-// quanti orari e' d'accordo con la verifica
+// un test delle regole, come riga della sua tabella: per ogni metodo in quanti orari e' d'accordo con la verifica
 function rigaRegola(r) {
   const m = nome => r.metodi[nome] === undefined ? '<td class="nota">non installato</td>' : `<td>${numero(r.metodi[nome])} orari su ${numero(r.orari)}</td>`;
-  return `<tr><td></td><td colspan="2">${esc(r.nome)}</td><td>${etichetta(r.esito)}</td><td></td>${m('highs')}${m('cpsat')}` +
+  return `<tr><td>${esc(r.nome)}</td><td>${etichetta(r.esito)}</td>${m('highs')}${m('cpsat')}` +
     `<td class="${!r.prima || r.prima === r.esito ? '' : r.esito === 'superato' ? 'si' : 'no'}">${!r.prima ? '' : r.prima === r.esito ? 'uguale' : 'prima: ' + esc(r.prima)}</td></tr>`;
 }
+function mostraRegole() {
+  document.querySelector('#regole tbody').innerHTML = n.regole.map(rigaRegola).join('') ||
+    '<tr><td colspan="5" class="nota">non ancora eseguite</td></tr>';
+}
 
-// la tabella dei test (prima le regole, poi i casi), e in alto quanti per esito e il confronto tra i due metodi
-function mostraCasi() {
-  document.querySelector('#casi tbody').innerHTML = n.regole.map(rigaRegola).join('') + n.casi.map(c => {
-    const r = c.ultimo, [parola, colore] = rispetto(c);
-    return `<tr><td><input type="checkbox" class="scegli" value="${chiave(c)}" ${scelti.has(chiave(c)) ? 'checked' : ''} ${n.puo_scrivere ? '' : 'disabled'} aria-label="Scegli il caso"></td>` +
-      `<td class="num">${c.seme}</td><td class="num">${c.classi}</td>` +
-      (!r ? '<td colspan="5" class="nota">non ancora eseguito</td>'
-        : `<td>${etichetta(r.esito)}${r.verificato === false ? '<span class="male">non valido</span>' : ''}${costo(r.costo, r.ottimo)}</td>` +
-          `<td class="num">${secondi(r.secondi)}</td>${metodo(r, 'highs')}${metodo(r, 'cpsat')}<td class="${colore}">${esc(parola)}</td>`) + '</tr>';
-  }).join('');
+// sopra la griglia: quanti casi per esito, il confronto tra i due metodi, e quanto puo' durare un'esecuzione
+function mostraConto() {
   const esiti = {};
   for (const c of n.casi) { const e = c.ultimo ? c.ultimo.esito : 'non ancora eseguito'; esiti[e] = (esiti[e] || 0) + 1; }
-  for (const r of n.regole) esiti[r.esito] = (esiti[r.esito] || 0) + 1;
   // dove un orario c'e': quante giornate fuori dalla preferenza in tutto, e in quanti casi nessuna
   const con = n.casi.filter(c => c.ultimo && c.ultimo.costo != null);
   const m = (c, nome) => (c.ultimo.metodi || {})[nome] || [];
   const certo = (c, nome) => ['trovato', 'impossibile'].includes(m(c, nome)[0]);
   const fatti = n.casi.filter(c => c.ultimo && c.ultimo.metodi);
-  document.getElementById('conto').innerHTML = `${numero(n.casi.length + n.regole.length)} test: ` +
+  document.getElementById('conto').innerHTML = `${numero(n.casi.length)} casi: ` +
     Object.entries(esiti).map(([e, q]) => `<span class="esito esito-${esc(e.replace(/ /g, '-'))}">${numero(q)} ${esc(e)}</span>`).join('') +
-    (con.length ? ` Orari che rispettano anche le preferenze: ${numero(con.filter(c => c.ultimo.costo === 0).length)} su ${numero(con.length)}; ` +
+    '<span class="nota">' + (con.length ? ` Orari che rispettano anche le preferenze: ${numero(con.filter(c => c.ultimo.costo === 0).length)} su ${numero(con.length)}; ` +
       `negli altri, ${numero(con.reduce((a, c) => a + c.ultimo.costo, 0))} giornate fuori in tutto.` : '') +
     (fatti.length ? ` Con una risposta certa: HiGHS ${numero(fatti.filter(c => certo(c, 'highs')).length)}, CP-SAT ${numero(fatti.filter(c => certo(c, 'cpsat')).length)}` +
-      ` (ripartito dall'orario di HiGHS in ${numero(fatti.filter(c => m(c, 'cpsat')[5]).length)}).` : '');
-  aggiornaScelti();
+      ` (ripartito dall'orario di HiGHS in ${numero(fatti.filter(c => m(c, 'cpsat')[5]).length)}).` : '') + '</span>';
+  // quattro macchine insieme; ognuna si ferma a 300 minuti (.github/workflows/test.yml), e i suoi risultati si perdono
+  const minuti = Math.ceil(n.casi.length / 4) * n.tempo / 60, p = document.getElementById('durata');
+  p.textContent = `Con ${numero(n.tempo)} secondi per caso, un'esecuzione su GitHub dura al massimo circa ${minuti < 90 ? numero(Math.ceil(minuti)) + ' minuti' : (minuti / 60).toFixed(1).replace('.', ',') + ' ore'}.` +
+    (minuti > 280 ? ' Sono troppi: GitHub si ferma a 5 ore e i risultati andrebbero persi. Togli dei casi, o dai meno secondi a ciascuno.' : '');
+  p.classList.toggle('male', minuti > 280);
 }
 
-// le caselle dei casi da togliere
-const tutti = document.getElementById('tutti'), togli = document.getElementById('togli');
-function aggiornaScelti() {
-  const tasto = togli.querySelector('button');
-  tutti.disabled = !n.puo_scrivere;
-  tutti.checked = n.casi.length > 0 && scelti.size === n.casi.length;
-  tutti.indeterminate = scelti.size > 0 && scelti.size < n.casi.length;
-  tasto.disabled = !scelti.size;
-  tasto.textContent = scelti.size === 1 ? 'Togli il caso scelto' : scelti.size ? `Togli i ${numero(scelti.size)} casi scelti` : 'Togli i casi scelti';
+// la griglia: una riga per ogni numero di classi che ha almeno un caso, una colonna per seme
+const righe = [...new Set(n.casi.map(c => c.classi))].sort((a, b) => a - b);
+const colonne = [...new Set([...Array(SEMI).keys(), ...n.casi.map(c => c.seme)])].sort((a, b) => a - b);
+// che cosa si scrive in una casella: [testo, stile, descrizione]
+function casella(c) {
+  if (!c) return ['', 'manca', 'il caso non c\'è'];
+  const r = c.ultimo;
+  if (!r) return ['–', 'attesa', 'non ancora eseguito'];
+  if (r.verificato === false || r.esito === 'contraddizione') return ['!', 'male', r.verificato === false ? 'orario non valido' : r.esito];
+  if (r.esito === 'trovato') return [numero(r.costo ?? 0), (r.costo ? 'costa' : 'bene') + (r.ottimo ? ' minimo' : ''),
+    `trovato, ${numero(r.costo ?? 0)} giornate fuori dalle preferenze${r.ottimo ? ' (il minimo)' : ''}`];
+  return r.esito === 'impossibile' ? ['✕', 'impossibile', r.esito] : ['?', 'limite', r.esito];
 }
-document.querySelector('#casi tbody').addEventListener('change', e => {
-  if (!e.target.classList.contains('scegli')) return;
-  e.target.checked ? scelti.add(e.target.value) : scelti.delete(e.target.value);
-  aggiornaScelti();
+function mostraGriglia() {
+  document.getElementById('griglia').innerHTML = !righe.length ? '<tr><td class="nota">Non c\'è nessun caso.</td></tr>' :
+    '<thead><tr><th class="nota">classi \\ seme</th>' + colonne.map(s => `<th><button data-seme="${s}" title="Scegli il seme ${s}">${s}</button></th>`).join('') + '</tr></thead><tbody>' +
+    righe.map(k => `<tr><th><button data-classi="${k}" title="Scegli ${k} classi">${k}</button></th>` + colonne.map(s => {
+      const [testo, stile, detto] = casella(casi.get(`${s}-${k}`));
+      return `<td><button class="${stile}" data-caso="${s}-${k}" aria-pressed="false" title="${k} classi, seme ${s}: ${esc(detto)}" aria-label="${k} classi, seme ${s}: ${esc(detto)}">${testo}</button></td>`;
+    }).join('') + '</tr>').join('') + '</tbody>';
+}
+
+// le caselle scelte: il loro colore, i tasti per aggiungere e togliere, e i dettagli dei casi
+function mostraScelti() {
+  for (const b of document.querySelectorAll('#griglia [data-caso]')) b.setAttribute('aria-pressed', scelti.has(b.dataset.caso));
+  const ci = n.casi.filter(c => scelti.has(chiave(c))).sort((a, b) => a.classi - b.classi || a.seme - b.seme);
+  const mancano = [...scelti].filter(k => !casi.has(k));
+  const tasto = (id, scritta, chiavi) => {
+    const f = document.getElementById(id);
+    f.hidden = !chiavi.length || !n.puo_scrivere;
+    f.elements.casi.value = chiavi.join(',');
+    f.querySelector('button').textContent = `${scritta} ${chiavi.length === 1 ? 'il caso scelto' : `i ${numero(chiavi.length)} casi scelti`}`;
+  };
+  tasto('aggiungi', 'Aggiungi', mancano);
+  tasto('togli', 'Togli', ci.map(chiave));
+  document.getElementById('azioni').hidden = !scelti.size;
+  document.getElementById('casi').hidden = !ci.length;
+  document.querySelector('#casi tbody').innerHTML = ci.map(c => {
+    const r = c.ultimo, [parola, colore] = rispetto(c);
+    return `<tr><td class="num">${c.classi}</td><td class="num">${c.seme}</td>` +
+      (!r ? '<td colspan="5" class="nota">non ancora eseguito</td>'
+        : `<td>${etichetta(r.esito)}${r.verificato === false ? '<span class="male">non valido</span>' : ''}${costo(r.costo, r.ottimo)}</td>` +
+          `<td class="num">${secondi(r.secondi)}</td>${metodo(r, 'highs')}${metodo(r, 'cpsat')}<td class="${colore}">${esc(parola)}</td>`) + '</tr>';
+  }).join('');
+}
+// una casella si sceglie e si lascia; il numero di una riga o di una colonna le sceglie tutte (o le lascia, se lo sono gia')
+document.getElementById('griglia').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  const queste = d.caso ? [d.caso] : d.classi ? colonne.map(s => `${s}-${d.classi}`) : righe.map(k => `${d.seme}-${k}`);
+  const via = queste.every(k => scelti.has(k));
+  for (const k of queste) via ? scelti.delete(k) : scelti.add(k);
+  mostraScelti();
 });
-tutti.addEventListener('change', () => {
-  scelti.clear();
-  if (tutti.checked) for (const c of n.casi) scelti.add(chiave(c));
-  mostraCasi();
-});
-togli.addEventListener('submit', e => {
-  if (!confirm(scelti.size === 1 ? 'Togliere il caso scelto dai test di GitHub?' : `Togliere i ${scelti.size} casi scelti dai test di GitHub?`)) return e.preventDefault();
-  togli.elements.casi.value = [...scelti].join(',');
+document.getElementById('nessuno').addEventListener('click', () => { scelti.clear(); mostraScelti(); });
+document.getElementById('togli').addEventListener('submit', e => {
+  const quanti = e.target.elements.casi.value.split(',').length;
+  if (!confirm(quanti === 1 ? 'Togliere il caso scelto dai test di GitHub?' : `Togliere i ${quanti} casi scelti dai test di GitHub?`)) e.preventDefault();
 });
 
 mostraUltima();
 mostraCambiamenti();
-mostraCasi();
+mostraRegole();
+mostraConto();
+mostraGriglia();
+mostraScelti();
 </script>
 {% endblock %}

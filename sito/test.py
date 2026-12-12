@@ -15,6 +15,8 @@ stesso caso di adesso, uno «senza» non si guarda piu' (_caso).
 from . import github
 
 MAX_SECONDI = 3600   # il tempo massimo che un caso puo' avere
+# i casi dei test sono una griglia, classi x semi (12 dicembre 2026, richiesta di Alb): semi da 0 a 39, classi da 1 a 70
+SEMI, MAX_CLASSI = 40, 70
 
 
 def _caso(scritto):
@@ -70,14 +72,32 @@ def situazione():
     return s
 
 
+def scelti(seme=None, classi=None, casi=''):
+    """I casi da aggiungere, come li chiede la pagina: una classe con tutti i semi (solo `classi`), un seme con tutte le
+    classi (solo `seme`), o le caselle scelte nella griglia (`casi`: «seme-classi», separati da virgole).
+    ValueError se un seme o una classe e' fuori dalla griglia."""
+    if classi is not None:
+        nuovi = [(s, classi) for s in range(SEMI)]
+    elif seme is not None:
+        nuovi = [(seme, c) for c in range(1, MAX_CLASSI + 1)]
+    else:
+        nuovi = [tuple(int(x) for x in c.split('-')) for c in casi.split(',') if c]
+    if not nuovi or any(len(c) != 2 or not (0 <= c[0] < SEMI and 1 <= c[1] <= MAX_CLASSI) for c in nuovi):
+        raise ValueError('I semi dei test vanno da 0 a %d, le classi da 1 a %d.' % (SEMI - 1, MAX_CLASSI))
+    return nuovi
+
+
 def aggiungi(nuovi):
-    """Aggiunge i casi (seme, classi) che non ci sono gia'. Ritorna quanti ne ha aggiunti."""
+    """Aggiunge i casi (seme, classi) che non ci sono gia'. Ritorna quanti ne ha aggiunti. ValueError se ci sono gia'
+    tutti: su GitHub non si scrive niente."""
     aggiunti = []
 
     def cambia(dati):
         # (i casi gia' scritti, come sono adesso: un caso vecchio «senza ritardi» si toglie)
         presenti = {_caso(c) for c in dati['casi']} - {None}
-        aggiunti.extend(sorted({(s, k) for s, k in nuovi} - presenti))
+        aggiunti.extend(sorted(set(nuovi) - presenti))
+        if not aggiunti:
+            raise ValueError('Questi casi ci sono già tutti.')
         return {'tempo': dati['tempo'], 'casi': list(presenti) + aggiunti}
     github.salva(cambia, 'Test: casi aggiunti dal sito')
     return len(aggiunti)

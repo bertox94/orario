@@ -554,20 +554,29 @@ i test delle regole (capitolo 23) e i casi. (`sito/test.py`, `sito/github.py`.)
 
 - **Su GitHub.** Una riga sull'ultima esecuzione: quando, con quanti secondi per caso, su quale commit del
   programma (collegamento), e il collegamento al riepilogo su GitHub. «Ogni caso ha al massimo N secondi» (da 1 a
-  3600) e «Salva». **Esegui adesso su GitHub**: chiede a GitHub di rifare subito tutti i test (i risultati arrivano
-  dopo circa 40 minuti).
+  3600) e «Salva». **Esegui adesso su GitHub**: chiede a GitHub di rifare subito tutti i test (la durata
+  massima è scritta sopra la griglia dei casi).
 - **I cambiamenti.** I test delle regole che hanno cambiato esito, e i casi che rispetto alla volta prima hanno un esito diverso, oppure lo stesso esito con un
   orario che ha più o meno giornate fuori dalla preferenza: seme, classi, prima, adesso (verde se è
   migliorato, rosso se è peggiorato). Si vedono dalla seconda esecuzione. Non c'è più la «presa visione»: il
   confronto è sempre con la volta prima.
-- **I test.** Una sola tabella: in cima gli undici test delle regole (capitolo 23), trattati come gli altri (il nome,
-  l'esito «superato» o «fallito», per ogni metodo in quanti orari è d'accordo con la verifica, e il confronto con la
-  volta prima); sotto i casi. Un modulo per aggiungere casi: semi da… a…, classi da… a…; al massimo
-  2000 per volta; quelli che ci sono già non si ripetono. «Togli i casi scelti», con le caselle. La tabella: seme,
-  classi, esito (con le giornate fuori dalla preferenza, ★ se è il minimo), tempo del primo orario, HiGHS,
-  CP-SAT («da HiGHS» nei casi della staffetta), e «rispetto alla volta prima». Un caso appena aggiunto è «non
-  ancora eseguito». In alto: i casi per esito, quanti orari rispettano anche la preferenza e quante giornate
-  restano fuori in tutto, e in quanti casi ogni metodo ha dato una risposta certa.
+- **Le regole.** Una tabella con gli undici test delle regole (capitolo 23): il nome, l'esito «superato» o «fallito»,
+  per ogni metodo in quanti orari è d'accordo con la verifica, e il confronto con la volta prima.
+- **I casi, per classe e per seme** (dal 12 dicembre 2026, richiesta di Alb; prima un elenco, una riga per caso). Una
+  griglia: una riga per ogni numero di classi che ha almeno un caso, una colonna per seme, da 0 a 39. I limiti sono
+  **40 semi** (da 0 a 39) e **70 classi** (da 1 a 70): `SEMI` e `MAX_CLASSI` in `sito/test.py`. In una casella: le
+  giornate fuori dalle preferenze (verde se zero, gialla se no, sottolineata se è il minimo), ✕ impossibile, ? nessuna
+  risposta in tempo, ! da controllare (orario non valido, o i metodi si contraddicono), – non ancora eseguito; vuota e
+  tratteggiata se il caso non c'è.
+  - Due moduli aggiungono una riga o una colonna intera: **un numero di classi con tutti i semi** (40 casi) e **un seme
+    con tutte le classi** (70 casi). Quelli che ci sono già non si ripetono; se ci sono tutti, non si fa nessun commit.
+  - Si sceglie una casella con un clic, o tutta una riga o una colonna dal suo numero. Delle caselle scelte, sotto la
+    griglia: «Aggiungi» per quelle senza caso, «Togli» per quelle con un caso (chiede conferma), e i dettagli: esito,
+    tempo del primo orario, HiGHS, CP-SAT («da HiGHS» nei casi della staffetta) e «rispetto alla volta prima».
+  - Sopra: i casi per esito, quanti orari rispettano anche le preferenze e quante giornate restano fuori in tutto, in
+    quanti casi ogni metodo ha dato una risposta certa, e quanto dura al massimo un'esecuzione (casi × secondi, diviso
+    le quattro macchine). Oltre 280 minuti la pagina avvisa: GitHub ferma ogni macchina a 300 minuti, e i risultati si
+    perderebbero. La griglia intera (2800 casi) con 30 secondi per caso ne chiede 350.
 
 **Dove stanno i casi.** Nel file `prove/casi.json` del repository, ramo `main`:
 `{"tempo": secondi per caso, "casi": [[seme, classi], ...]}` (una riga per seme). Fino al 7 dicembre 2026 un caso
@@ -610,7 +619,7 @@ Il sito li legge da lì e li tiene in memoria due minuti. Se GitHub non si raggi
 | `/scuole/carica` | POST | Aggiunge come scuole nuove quelle di un file di copia (`file`). |
 | `/ferma` | POST | Ferma la prova che gira. |
 | `/test` | GET | La pagina dei test su GitHub. |
-| `/test/aggiungi` | POST | Aggiunge casi (semi_da, semi_a, classi_da, classi_a): un commit su GitHub. |
+| `/test/aggiungi` | POST | Aggiunge casi: `classi` (con tutti i semi), o `seme` (con tutte le classi), o `casi` («seme-classi», separati da virgole). Un commit su GitHub. |
 | `/test/togli` | POST | Toglie casi (`casi`: «seme-classi», separati da virgole): un commit su GitHub. |
 | `/test/impostazioni` | POST | Il tempo di ogni caso (secondi): un commit su GitHub. |
 | `/test/esegui` | POST | Chiede a GitHub di eseguire i test adesso. |

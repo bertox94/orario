@@ -22,8 +22,6 @@ REGOLE = {'ore_di_seguito': _regole.ORE_DI_SEGUITO, 'materie_al_giorno': _regole
 
 from . import archivio, github, notte, programma, prove, scuole, test
 
-MAX_CASI_PER_VOLTA = 2000     # quanti casi si possono aggiungere ai test in una volta
-
 
 def numero(n):
     """Un numero con i punti delle migliaia."""
@@ -224,7 +222,7 @@ def crea_app():
     @app.route('/test')
     def pagina_test():
         return render_template('test.html', n=test.situazione(), max_secondi=test.MAX_SECONDI,
-                               max_classi=MAX_CLASSI, repo=github.REPO)
+                               semi=test.SEMI, max_classi=test.MAX_CLASSI, repo=github.REPO)
 
     def _su_github(azione):
         """Fa l'azione (un cambiamento ai casi, cioe' un commit su GitHub) e torna alla pagina, con il suo messaggio."""
@@ -236,21 +234,16 @@ def crea_app():
 
     @app.route('/test/aggiungi', methods=['POST'])
     def aggiungi_test():
-        """Aggiunge i casi con i semi e le classi negli intervalli scelti."""
+        """Aggiunge ai test una classe con tutti i semi (`classi`), un seme con tutte le classi (`seme`), o le caselle
+        scelte nella griglia (`casi`: «seme-classi», separati da virgole)."""
         def aggiungi():
             f = request.form
-            semi_da, semi_a, classi_da, classi_a = (int(f.get(k) or 0)
-                                                    for k in ('semi_da', 'semi_a', 'classi_da', 'classi_a'))
-            if not (0 <= semi_da <= semi_a and 1 <= classi_da <= classi_a <= MAX_CLASSI):
-                raise ValueError('Semi da 0 in su e classi da 1 a %d, il primo numero non più grande del secondo.'
-                                 % MAX_CLASSI)
-            nuovi = [(s, c) for s in range(semi_da, semi_a + 1) for c in range(classi_da, classi_a + 1)]
-            if len(nuovi) > MAX_CASI_PER_VOLTA:
-                raise ValueError('Sono %s casi: al massimo %s per volta.'
-                                 % (numero(len(nuovi)), numero(MAX_CASI_PER_VOLTA)))
+            nuovi = test.scelti(seme=int(f['seme'] or -1) if 'seme' in f else None,
+                                classi=int(f['classi'] or 0) if 'classi' in f else None, casi=f.get('casi') or '')
             aggiunti = test.aggiungi(nuovi)
-            return 'Aggiunti %s casi (%s c\'erano già). GitHub li esegue dalla prossima esecuzione.' % (
-                numero(aggiunti), numero(len(nuovi) - aggiunti))
+            gia = len(nuovi) - aggiunti
+            return 'Aggiunti %s casi%s. GitHub li esegue dalla prossima esecuzione.' % (
+                numero(aggiunti), ' (%s c\'erano già)' % numero(gia) if gia else '')
         return _su_github(aggiungi)
 
     @app.route('/test/togli', methods=['POST'])
@@ -276,7 +269,7 @@ def crea_app():
         """Chiede a GitHub di eseguire i test adesso."""
         def esegui():
             github.esegui()
-            return 'GitHub ha avviato i test: i risultati arrivano qui dopo circa 40 minuti.'
+            return 'GitHub ha avviato i test: i risultati arrivano qui quando ha finito.'
         return _su_github(esegui)
 
     # se il database non risponde (o un'altra cosa che il sito dice con un ValueError, fuori da dove la si aspetta):
