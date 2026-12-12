@@ -104,8 +104,9 @@ scelta…») non è più in `main`: l'ultima versione è in `stabile/2026-11-26`
 
 ## Raspberry
 
-`raspberry@192.168.1.5`, servizio `orario-sito`, repository `~/orario`, ambiente Python `~/orario-venv`. Da qui non si
-raggiunge: i comandi li lancia Alb. Aggiornare (sul Pi):
+`family@192.168.1.5`, servizio `orario-sito`, repository `~/orario`, ambiente Python `~/orario-venv`. Dal Mac si
+entra in SSH con la chiave (dal 12 dicembre 2026); `sudo` chiede la parola d'ordine, quindi il riavvio del servizio lo
+lancia Alb. Aggiornare (sul Pi):
 `cd ~/orario && git pull && ~/orario-venv/bin/pip install -r sito/requirements.txt && sudo systemctl restart orario-sito`,
 poi Ctrl+F5. Servono scipy (senza, le prove finiscono «interrotta») e ortools (senza, gira solo HiGHS); non serve più gcc.
 Il sito tiene i suoi dati nel database se `sito/lavoro/database_url` c'è, altrimenti in `sito/lavoro/` (fuori dal

@@ -689,7 +689,7 @@ python3 -m sito avvia --host 0.0.0.0 --porta 8000   # visibile da tutta la rete 
 
 A mano, senza il sito: `python3 -m orario genera 10 3 > caso.txt`, poi `python3 -m orario risolvi caso.txt`.
 
-Sul Raspberry (`raspberry@192.168.1.5`, servizio `orario-sito`, repository in `~/orario`, ambiente Python in
+Sul Raspberry (`family@192.168.1.5`, servizio `orario-sito`, repository in `~/orario`, ambiente Python in
 `~/orario-venv`), per aggiornare:
 `cd ~/orario && git pull && ~/orario-venv/bin/pip install -r sito/requirements.txt && sudo systemctl restart orario-sito`,
 poi Ctrl+F5 nel browser.
@@ -1237,13 +1237,13 @@ notte  (posizione integer, scuola integer)
 restano in casa. La copia di sicurezza però tocca a noi: se la scheda si rompe si perde tutto, quindi ogni tanto
 «Scarica tutte le scuole» (qui sotto) e `pg_dump -Fc orario > ~/orario-copia.dump`, copiati su un altro computer.
 
-Sul Raspberry, una volta sola (il servizio `orario-sito` gira come utente `raspberry`; se gira come un altro
+Sul Raspberry, una volta sola (il servizio `orario-sito` gira come utente `family`; se gira come un altro
 utente, si crea quello):
 
 ```
 sudo apt install -y postgresql
-sudo -u postgres createuser raspberry
-sudo -u postgres createdb -O raspberry orario
+sudo -u postgres createuser family
+sudo -u postgres createdb -O family orario
 echo 'postgresql:///orario' > ~/orario/sito/lavoro/database_url
 cd ~/orario && git pull && ~/orario-venv/bin/pip install -r sito/requirements.txt
 ~/orario-venv/bin/python -m sito importa
