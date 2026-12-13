@@ -26,7 +26,13 @@
   <button class="secondario scelta" data-vista="classi">Per classe</button>
   <button class="secondario scelta" data-vista="docenti">Per docente</button>
 </div>
-<div class="scorre"><table class="orario" id="orario"></table></div>
+{# la tabella scorre di lato nel suo riquadro; i giorni e le ore restano in vista in cima alla finestra (la «testa», una
+   copia dell'intestazione messa sopra quella vera), la barra per spostarla in fondo #}
+<div>
+  <div class="testa con-barra" id="testa" aria-hidden="true" tabindex="-1"><table class="orario"></table></div>
+  <div class="scorre con-barra" id="riquadro-orario" tabindex="0" role="region" aria-label="L'orario"><table class="orario" id="orario"></table></div>
+  <div class="barra" id="barra" aria-hidden="true" hidden><div id="cursore"></div></div>
+</div>
 <p class="nota" id="nota-orario"></p>
 {# bloccare delle lezioni: si scelgono le celle dell'orario (per classe), e vanno nella scuola come «lezioni bloccate» #}
 {% if c_e_la_scuola %}
@@ -185,6 +191,8 @@ function disegnaGriglia() {
     '</tr><tr>' + giorni.map(() => O.map((o, i) => `<th class="${i ? '' : 'inizio-giorno'}">${esc(o)}</th>`).join('')).join('') +
     '</tr></thead><tbody>' + righe.map(nome => `<tr><th>${esc(nome)}</th>` +
       giorni.map(() => O.map((_, i) => `<td class="${i ? '' : 'inizio-giorno'}"></td>`).join('')).join('') + '</tr>').join('') + '</tbody>';
+  // la copia dell'intestazione che resta in cima alla finestra
+  document.querySelector('#testa table').replaceChildren(tabella.tHead.cloneNode(true));
   document.getElementById('nota-orario').textContent = NOTE[vista];
   for (const b of document.querySelectorAll('#viste button')) b.classList.toggle('scelta-attiva', b.dataset.vista === vista);
 }
@@ -306,6 +314,51 @@ function disegnaCaso() {
   tabellaAule.innerHTML = '<thead><tr><th>Aula</th><th>Tipo</th><th>Materie che la usano</th></tr></thead><tbody>' +
     scuola.aule.map(([nome, tipo]) => `<tr><th>${esc(nome)}</th><td>${esc(tipo)}</td><td class="nota">` +
       `${esc(scuola.materie.filter(m => m[1] === tipo).map(m => m[0]).join(', '))}</td></tr>`).join('') + '</tbody>';
+}
+
+// ---- l'orario che scorre: la barra per spostarlo di lato e la testa con i giorni e le ore, sempre visibili ----
+// (la testa e' una copia perche' l'intestazione vera sta nel riquadro che scorre di lato, e da li' non puo' restare
+// ferma in cima alla finestra. La barra e' disegnata qui, e non quella del browser: sul Mac e sull'iPad quella sparisce quando non si scorre, e comunque
+// starebbe in fondo alla tabella, fuori dalla finestra quando le righe sono tante)
+{
+  const riquadro = document.getElementById('riquadro-orario'), barra = document.getElementById('barra');
+  const cursore = document.getElementById('cursore'), testa = document.getElementById('testa');
+  let preso = null;   // mentre si trascina: in che punto del cursore lo si tiene
+  // quanto puo' scorrere la tabella, e quanto puo' spostarsi il cursore nella barra
+  const daScorrere = () => riquadro.scrollWidth - riquadro.clientWidth;
+  const corsa = () => barra.clientWidth - cursore.offsetWidth;
+  // il cursore e' largo quanto la parte di tabella che si vede; se si vede tutta la barra non serve
+  const aggiorna = () => {
+    // la testa: sopra l'intestazione vera (non occupa posto), spostata di lato quanto la tabella
+    testa.style.marginBottom = -testa.offsetHeight + 'px';
+    if (Math.abs(testa.scrollLeft - riquadro.scrollLeft) > 1) testa.scrollLeft = riquadro.scrollLeft;
+    barra.hidden = daScorrere() <= 1;
+    if (barra.hidden) return;
+    cursore.style.width = Math.max(48, barra.clientWidth * riquadro.clientWidth / riquadro.scrollWidth) + 'px';
+    cursore.style.transform = `translateX(${corsa() * riquadro.scrollLeft / daScorrere()}px)`;
+  };
+  const sposta = e => {
+    if (corsa() > 0) riquadro.scrollLeft = (e.clientX - barra.getBoundingClientRect().left - preso) / corsa() * daScorrere();
+  };
+  barra.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault();
+    barra.setPointerCapture(e.pointerId);   // (si continua a trascinare anche uscendo dalla barra)
+    // preso il cursore lo si tiene da li'; toccata la barra altrove il cursore arriva sotto il dito
+    preso = e.target === cursore ? e.clientX - cursore.getBoundingClientRect().left : cursore.offsetWidth / 2;
+    sposta(e);
+  });
+  barra.addEventListener('pointermove', e => { if (preso !== null) sposta(e); });
+  for (const fine of ['pointerup', 'pointercancel', 'lostpointercapture']) barra.addEventListener(fine, () => { preso = null; });
+  riquadro.addEventListener('scroll', aggiorna);
+  // (chi scorre di lato con il dito sulla testa sposta anche la tabella)
+  testa.addEventListener('scroll', () => {
+    if (Math.abs(testa.scrollLeft - riquadro.scrollLeft) > 1) riquadro.scrollLeft = testa.scrollLeft;
+  });
+  // quando cambia la finestra, o la tabella (arriva l'orario, si passa da classi a docenti)
+  const guarda = new ResizeObserver(aggiorna);
+  guarda.observe(riquadro);
+  guarda.observe(tabella);
 }
 
 // ---- mentre la prova gira: lo stato ogni secondo ----

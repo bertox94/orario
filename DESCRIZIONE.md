@@ -532,7 +532,12 @@ Dall'alto in basso.
     (prima dell'ingresso, dall'uscita in poi, nel suo giorno libero preciso).
 
   In tutti e due una colonna per ogni ora della settimana, raggruppate per giorno; la colonna dei nomi resta ferma
-  mentre si scorre di lato; tutte le celle larghe uguali.
+  mentre si scorre di lato; tutte le celle larghe uguali. Anche i giorni e le ore restano in
+  vista, in cima alla finestra, mentre si scorre in giù (una copia dell'intestazione, messa sopra quella vera e
+  spostata di lato insieme alla tabella). Per spostare la tabella di lato c'è una **barra sempre
+  visibile** (13 dicembre 2026, richiesta di Alb): sta sotto la tabella e, finché il fondo della tabella è più in
+  basso della finestra, resta attaccata in fondo alla finestra. Si trascina o si tocca nel punto voluto; non c'è se la
+  tabella si vede tutta. È disegnata dalla pagina, perché quella del browser su Mac e iPad sparisce da sola.
 - **Il caso** (tre sezioni chiuse): le classi con le loro ore e le loro lezioni (materia, docenti, ore); i docenti
   con le ore, quando sono a scuola (solo se non è «sempre»: «dalle 10», «fino alle 12», «libero Ven» per chi ha un giorno
   libero preciso), le materie e le classi; le aule con il tipo e le materie che lo chiedono.
